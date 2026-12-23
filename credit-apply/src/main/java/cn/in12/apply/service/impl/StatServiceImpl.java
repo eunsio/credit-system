@@ -25,7 +25,7 @@ public class StatServiceImpl implements StatService {
         Long pendingCount = statMapper.countAppliesByStatus(0);
         Long approvedCount = statMapper.countAppliesByStatus(1);
         Long rejectedCount = statMapper.countAppliesByStatus(2);
-        Long totalCreditsLong = statMapper.totalApprovedCredits();
+        BigDecimal totalCredits = statMapper.totalApprovedCredits();
 
         vo.setTotalStudents(totalStudents != null ? totalStudents : 0L);
         vo.setTotalApplies((pendingCount != null ? pendingCount : 0L)
@@ -34,7 +34,7 @@ public class StatServiceImpl implements StatService {
         vo.setPendingCount(pendingCount != null ? pendingCount : 0L);
         vo.setApprovedCount(approvedCount != null ? approvedCount : 0L);
         vo.setRejectedCount(rejectedCount != null ? rejectedCount : 0L);
-        vo.setTotalCredits(totalCreditsLong != null ? BigDecimal.valueOf(totalCreditsLong) : BigDecimal.ZERO);
+        vo.setTotalCredits(totalCredits != null ? totalCredits : BigDecimal.ZERO);
 
         List<StatusItem> statusDistribution = Arrays.asList(
                 new StatusItem("待审核", vo.getPendingCount()),
@@ -48,5 +48,12 @@ public class StatServiceImpl implements StatService {
         vo.setTopStudents(statMapper.topStudents());
 
         return vo;
+    }
+
+    @Override
+    public java.util.List<cn.in12.apply.vo.StudentCreditItem> studentCredits(String academicYear) {
+        String year = (academicYear == null || academicYear.isBlank() || "全部".equals(academicYear))
+                ? null : academicYear.trim();
+        return statMapper.studentCredits(year);
     }
 }

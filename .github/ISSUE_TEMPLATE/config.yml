@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题报告
+    url: https://github.com/eunsio/credit-system/security/advisories/new
+    about: 请勿公开披露漏洞细节，通过私有渠道反馈。

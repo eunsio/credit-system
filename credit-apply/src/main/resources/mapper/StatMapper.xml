@@ -10,7 +10,7 @@
         SELECT COUNT(*) FROM sys_credit_apply WHERE status = #{status}
     </select>
 
-    <select id="totalApprovedCredits" resultType="java.lang.Long">
+    <select id="totalApprovedCredits" resultType="java.math.BigDecimal">
         SELECT IFNULL(SUM(credit_score), 0) FROM sys_credit_apply WHERE status = 1
     </select>
 
@@ -48,6 +48,27 @@
         WHERE status = 1
         GROUP BY academic_year
         ORDER BY academic_year DESC
+    </select>
+
+    <select id="studentCredits" resultType="cn.in12.apply.vo.StudentCreditItem">
+        SELECT
+            u.id AS userId,
+            u.nickname AS nickname,
+            u.username AS username,
+            u.phone AS phone,
+            u.avatar AS avatar,
+            IFNULL(SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END), 0) AS awardCount,
+            IFNULL(SUM(CASE WHEN a.status = 1 THEN a.credit_score ELSE 0 END), 0) AS totalCredits
+        FROM sys_user u
+        LEFT JOIN sys_credit_apply a
+            ON a.user_id = u.id
+            AND a.status = 1
+            <if test="academicYear != null and academicYear != ''">
+                AND a.academic_year = #{academicYear}
+            </if>
+        WHERE u.role = 'STUDENT'
+        GROUP BY u.id, u.nickname, u.username, u.phone, u.avatar
+        ORDER BY totalCredits DESC, u.id ASC
     </select>
 
 </mapper>

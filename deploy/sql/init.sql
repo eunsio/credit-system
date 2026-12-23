@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS `sys_competition` (
 CREATE TABLE IF NOT EXISTS `sys_credit_apply` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `user_id` BIGINT NOT NULL COMMENT '申请学生ID',
-    `award_title` VARCHAR(100) NOT NULL COMMENT '获奖名称/项目名称',
+    `award_title` VARCHAR(100) NOT NULL COMMENT '获奖名称/项目名称（同一学年不可重复申领同一奖项）',
     `image_url` TEXT NOT NULL COMMENT '获奖证明照片/文件链接（多图逗号分隔）',
     `credit_score` DECIMAL(5,2) DEFAULT 0.00 COMMENT '申请学分分值',
     `status` TINYINT DEFAULT 0 COMMENT '审核状态: 0-待审核, 1-已批准, 2-已驳回',
@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS `sys_credit_apply` (
     `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    INDEX `idx_user_id` (`user_id`)
+    INDEX `idx_user_id` (`user_id`),
+    INDEX `idx_status` (`status`),
+    UNIQUE KEY `uk_user_award_year` (`user_id`, `award_title`, `academic_year`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='创新学分申领记录表';
 
 -- 4. 技术社区求助信息表
@@ -83,33 +85,33 @@ CREATE TABLE IF NOT EXISTS `sys_post_reply` (
 
 -- 预置测试数据
 
--- 1. 用户数据 (密码均为 123456)
+-- 1. 用户数据 (密码均为 123456，仅用于本地演示；库中存放 BCrypt 哈希，请勿在生产环境保留默认口令)
 INSERT INTO `sys_user` (`username`, `password`, `nickname`, `role`, `phone`, `bio`, `contact_info`, `status`) VALUES 
-('admin', '123456', '系统管理员', 'ADMIN', '13800000001', '负责全校创新学分系统的维护与审核', 'admin@in12.cn', 1),
-('student01', '123456', '张三', 'STUDENT', '13800000002', '2023级计算机科学与技术1班', NULL, 1),
-('student02', '123456', '李四', 'STUDENT', '13800000003', '2023级软件工程2班', NULL, 1),
-('student03', '123456', '王五', 'STUDENT', '13800000005', '2024级数据科学1班', NULL, 1),
-('student04', '123456', '赵六', 'STUDENT', '13800000006', '2022级物联网工程1班', NULL, 1),
-('student05', '123456', '钱七', 'STUDENT', '13800000007', '2022级人工智能2班', NULL, 1),
-('student06', '123456', '孙八', 'STUDENT', '13800000010', '2023级计算机科学与技术2班', NULL, 1),
-('student07', '123456', '周九', 'STUDENT', '13800000011', '2023级软件工程1班', NULL, 1),
-('student08', '123456', '吴十', 'STUDENT', '13800000012', '2024级人工智能1班', NULL, 1),
-('student09', '123456', '郑十一', 'STUDENT', '13800000013', '2024级数据科学2班', NULL, 1),
-('student10', '123456', '冯十二', 'STUDENT', '13800000014', '2022级计算机科学与技术3班', NULL, 1),
-('student11', '123456', '陈十三', 'STUDENT', '13800000015', '2022级软件工程3班', NULL, 1),
-('student12', '123456', '褚十四', 'STUDENT', '13800000016', '2023级物联网工程2班', NULL, 1),
-('student13', '123456', '卫十五', 'STUDENT', '13800000017', '2023级电子信息工程1班', NULL, 1),
-('student14', '123456', '蒋十六', 'STUDENT', '13800000018', '2024级通信工程1班', NULL, 1),
-('student15', '123456', '沈十七', 'STUDENT', '13800000019', '2022级网络工程1班', NULL, 1),
-('student16', '123456', '韩十八', 'STUDENT', '13800000020', '2024级信息安全1班', NULL, 1),
-('student17', '123456', '杨十九', 'STUDENT', '13800000021', '2023级数字媒体技术1班', NULL, 1),
-('student18', '123456', '朱二十', 'STUDENT', '13800000022', '2022级智能科学与技术1班', NULL, 1),
-('teacher01', '123456', '王老师', 'INSTRUCTOR', '13800000004', '计算机学院教授，国家级竞赛金牌教练', 'wang@in12.cn', 1),
-('teacher02', '123456', '陈老师', 'INSTRUCTOR', '13800000008', '创新创业学院导师，擅长项目孵化', 'chen@in12.cn', 1),
-('teacher03', '123456', '林老师', 'INSTRUCTOR', '13800000009', '电子工程学院副教授，嵌入式开发专家', 'lin@in12.cn', 1),
-('teacher04', '123456', '张老师', 'INSTRUCTOR', '13800000023', '数学与统计学院教授，数学建模竞赛指导专家', 'zhang@in12.cn', 1),
-('teacher05', '123456', '刘老师', 'INSTRUCTOR', '13800000024', '信息工程学院讲师，ACM校队金牌教练', 'liu@in12.cn', 1),
-('teacher06', '123456', '黄老师', 'INSTRUCTOR', '13800000025', '艺术学院副教授，设计类竞赛指导', 'huang@in12.cn', 1);
+('admin', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '系统管理员', 'ADMIN', '13800000001', '负责全校创新学分系统的维护与审核', 'admin@in12.cn', 1),
+('student01', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '张三', 'STUDENT', '13800000002', '2023级计算机科学与技术1班', NULL, 1),
+('student02', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '李四', 'STUDENT', '13800000003', '2023级软件工程2班', NULL, 1),
+('student03', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '王五', 'STUDENT', '13800000005', '2024级数据科学1班', NULL, 1),
+('student04', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '赵六', 'STUDENT', '13800000006', '2022级物联网工程1班', NULL, 1),
+('student05', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '钱七', 'STUDENT', '13800000007', '2022级人工智能2班', NULL, 1),
+('teacher01', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '王老师', 'INSTRUCTOR', '13800000004', '计算机学院教授，国家级竞赛金牌教练', 'wang@in12.cn', 1),
+('teacher02', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '陈老师', 'INSTRUCTOR', '13800000008', '创新创业学院导师，擅长项目孵化', 'chen@in12.cn', 1),
+('teacher03', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '林老师', 'INSTRUCTOR', '13800000009', '电子工程学院副教授，嵌入式开发专家', 'lin@in12.cn', 1),
+('student06', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '孙八', 'STUDENT', '13800000010', '2023级计算机科学与技术2班', NULL, 1),
+('student07', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '周九', 'STUDENT', '13800000011', '2023级软件工程1班', NULL, 1),
+('student08', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '吴十', 'STUDENT', '13800000012', '2024级人工智能1班', NULL, 1),
+('student09', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '郑十一', 'STUDENT', '13800000013', '2024级数据科学2班', NULL, 1),
+('student10', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '冯十二', 'STUDENT', '13800000014', '2022级计算机科学与技术3班', NULL, 1),
+('student11', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '陈十三', 'STUDENT', '13800000015', '2022级软件工程3班', NULL, 1),
+('student12', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '褚十四', 'STUDENT', '13800000016', '2023级物联网工程2班', NULL, 1),
+('student13', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '卫十五', 'STUDENT', '13800000017', '2023级电子信息工程1班', NULL, 1),
+('student14', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '蒋十六', 'STUDENT', '13800000018', '2024级通信工程1班', NULL, 1),
+('student15', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '沈十七', 'STUDENT', '13800000019', '2022级网络工程1班', NULL, 1),
+('student16', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '韩十八', 'STUDENT', '13800000020', '2024级信息安全1班', NULL, 1),
+('student17', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '杨十九', 'STUDENT', '13800000021', '2023级数字媒体技术1班', NULL, 1),
+('student18', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '朱二十', 'STUDENT', '13800000022', '2022级智能科学与技术1班', NULL, 1),
+('teacher04', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '张老师', 'INSTRUCTOR', '13800000023', '数学与统计学院教授，数学建模竞赛指导专家', 'zhang@in12.cn', 1),
+('teacher05', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '刘老师', 'INSTRUCTOR', '13800000024', '信息工程学院讲师，ACM校队金牌教练', 'liu@in12.cn', 1),
+('teacher06', '$2a$10$z7g82sEARrfg3zOF0FiphuZN3Dmcxo/0.Pb5kMjvb0ZRo/SmB1HiO', '黄老师', 'INSTRUCTOR', '13800000025', '艺术学院副教授，设计类竞赛指导', 'huang@in12.cn', 1);
 
 -- 2. 比赛数据
 INSERT INTO `sys_competition` (`title`, `content`, `start_time`, `end_time`, `registration_url`) VALUES 

@@ -9,6 +9,9 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
 
+    <name>credit-system</name>
+    <description>基于 Spring Cloud 微服务架构的创新学分申领管理平台</description>
+
     <modules>
         <module>credit-common</module>
         <module>credit-gateway</module>
@@ -29,7 +32,6 @@
         <lombok.version>1.18.30</lombok.version>
         <mysql.version>8.0.33</mysql.version>
         <druid.version>1.2.20</druid.version>
-        <fastjson.version>2.0.49</fastjson.version>
         <knife4j.version>4.5.0</knife4j.version>
         <jjwt.version>0.12.5</jjwt.version>
     </properties>
@@ -106,11 +108,11 @@
                 <artifactId>druid-spring-boot-3-starter</artifactId>
                 <version>${druid.version}</version>
             </dependency>
-            <!-- Fastjson -->
+            <!-- MyBatis Plus Extension (Pagination) -->
             <dependency>
-                <groupId>com.alibaba</groupId>
-                <artifactId>fastjson</artifactId>
-                <version>${fastjson.version}</version>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-extension</artifactId>
+                <version>${mybatis-plus.version}</version>
             </dependency>
             <!-- Internal Modules -->
             <dependency>
@@ -136,14 +138,31 @@
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <configuration>
+                        <excludes>
+                            <exclude>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                            </exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
                 <configuration>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
+                    <release>${java.version}</release>
+                    <parameters>true</parameters>
                 </configuration>
             </plugin>
         </plugins>

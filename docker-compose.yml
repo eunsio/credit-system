@@ -1,0 +1,148 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: credit-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
+      MYSQL_DATABASE: ${DB_NAME:-credit_system}
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-123456}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: credit-nacos
+    environment:
+      MODE: standalone
+      NACOS_SERVER_PORT: 8848
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8848/nacos/v1/console/health/readiness || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  credit-auth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-auth
+    container_name: credit-auth
+    environment: &svc-env
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-credit_system}
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
+      NACOS_ADDR: nacos:8848
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-86400}
+      FILE_UPLOAD_DIR: /data/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+
+  credit-user:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-user
+    container_name: credit-user
+    environment: *svc-env
+    volumes:
+      - upload-data:/data/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+
+  credit-competition:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-competition
+    container_name: credit-competition
+    environment: *svc-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+
+  credit-apply:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-apply
+    container_name: credit-apply
+    environment: *svc-env
+    volumes:
+      - upload-data:/data/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+
+  credit-community:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-community
+    container_name: credit-community
+    environment: *svc-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+
+  credit-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: credit-gateway
+    container_name: credit-gateway
+    environment:
+      <<: *svc-env
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:80}
+    ports:
+      - "8080:8080"
+    depends_on:
+      nacos:
+        condition: service_started
+
+  credit-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: credit-web
+    ports:
+      - "80:80"
+    depends_on:
+      credit-gateway:
+        condition: service_started
+
+volumes:
+  mysql-data:
+  upload-data:

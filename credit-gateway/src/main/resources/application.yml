@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 spring:
   application:
@@ -7,20 +7,22 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
       config:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         file-extension: yml
     gateway:
       globalcors:
+        add-to-simple-url-handler-mapping: true
         cors-configurations:
           '[/**]':
-            allowedOrigins: "*"
-            allowedMethods: "*"
-            allowedHeaders: "*"
+            allowedOriginPatterns: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:80}
+            allowedMethods: GET,POST,PUT,DELETE,PATCH,OPTIONS
+            allowedHeaders: Authorization,Content-Type,X-Requested-With
+            allowCredentials: true
       discovery:
         locator:
-          enabled: true # 开启从注册中心动态创建路由的功能
+          enabled: false # 关闭自动路由，仅允许显式声明的网关路由
       httpclient:
         connect-timeout: 5000
         response-timeout: 30s
@@ -52,3 +54,10 @@ spring:
   config:
     import:
       - optional:nacos:credit-gateway.yml?refresh=true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+    issuer: ${JWT_ISSUER:credit-system}
+    audience: ${JWT_AUDIENCE:credit-web}
