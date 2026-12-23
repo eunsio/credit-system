@@ -1,0 +1,7 @@
+# ============ credit-competition 配置中心示例（dataId: credit-competition.yml, group: DEFAULT_GROUP）============
+# 说明：只写需要覆盖的键；未发布的键自动沿用本地 application.yml。
+# 数据库地址/账号、JWT 密钥等敏感项请用环境变量注入，不要写进仓库。
+logging:
+  level:
+    # 动态日志级别：修改发布后无需重启即可生效
+    cn.in12.competition: INFO

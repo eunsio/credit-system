@@ -1,0 +1,7 @@
+# ============ credit-gateway 配置中心示例（dataId: credit-gateway.yml, group: DEFAULT_GROUP）============
+# 只列出适合放在配置中心动态调整的键；其余配置仍以各服务本地 application.yml 为默认值。
+security:
+  login-rate-limit:
+    enabled: true
+    # 单 IP 每分钟允许的登录请求次数；修改发布后无需重启网关即可生效（LoginRateLimitFilter 标注 @RefreshScope）
+    max-per-minute: 20

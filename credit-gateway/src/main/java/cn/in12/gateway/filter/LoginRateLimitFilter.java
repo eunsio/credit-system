@@ -1,5 +1,6 @@
 package cn.in12.gateway.filter;
 
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -24,8 +25,11 @@ import java.util.function.LongSupplier;
  * <p>
  * 作用：在进入认证服务前拦截暴力破解/撞库流量；认证服务内的"5 次失败锁定"仍保留作为最后一道防线。
  * 多实例部署时内存计数不共享，如需跨实例精确限流可替换为 Redis 令牌桶（Gateway RequestRateLimiter）。
+ * <p>
+ * 标注 {@code @RefreshScope}：阈值来自 Nacos 配置中心（credit-gateway.yml），修改后可热生效，无需重启网关。
  */
 @Component
+@RefreshScope
 public class LoginRateLimitFilter implements GlobalFilter, Ordered {
 
     private static final int MAX_TRACKED_CLIENTS = 10_000;

@@ -4,10 +4,18 @@ server:
 spring:
   application:
     name: credit-apply
+  config:
+    # 配置中心：dataId = 服务名.yml，Nacos 上不存在时自动忽略（optional），本地默认配置仍生效
+    import:
+      - optional:nacos:credit-apply.yml?group=DEFAULT_GROUP&refresh=true
   cloud:
     nacos:
       discovery:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        file-extension: yml
+        group: DEFAULT_GROUP
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:credit_system}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
