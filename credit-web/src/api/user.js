@@ -16,6 +16,11 @@ export function getUserInfo(id) {
   return request.get(`/user/${id}`)
 }
 
+/** 当前登录用户（以服务端为准，用于路由守卫校验角色与会话有效性） */
+export function getCurrentUser() {
+  return request.get('/auth/me')
+}
+
 export function updateUserInfo(data) {
   return request.put('/user/update', data)
 }

@@ -2,6 +2,9 @@ package cn.in12.auth.controller;
 
 import cn.in12.auth.service.AuthService;
 import cn.in12.common.Result;
+import cn.in12.common.context.LoginUser;
+import cn.in12.common.entity.User;
+import cn.in12.common.web.AuthGuard;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,6 +28,13 @@ public class LoginController {
     public Result<Map<String, Object>> login(@Valid @RequestBody LoginRequest body) {
         Map<String, Object> data = authService.login(body.getUsername().trim(), body.getPassword());
         return Result.success(data);
+    }
+
+    @Operation(summary = "获取当前登录用户信息")
+    @GetMapping("/me")
+    public Result<User> me() {
+        LoginUser current = AuthGuard.requireLogin();
+        return Result.success(authService.currentUser(current.userId()));
     }
 
     @Data

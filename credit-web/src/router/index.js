@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { getCurrentUser } from '@/api/user'
 
 export function getHomePathByRole() {
   const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
@@ -25,7 +26,7 @@ const routes = [
   {
     path: '/',
     component: () => import('@/views/Layout.vue'),
-    redirect: () => getHomePathByRole(),
+    redirect: () => getHomePathByRole(), // 同步兜底：具体以 authGuard 向服务端确认后的跳转为准
     children: [
       {
         path: 'dashboard',
@@ -112,24 +113,82 @@ const router = createRouter({
   routes,
 })
 
-export function authGuard(to, _from, next) {
+/** 按角色返回登录后的首页 */
+export function getHomePath(role) {
+  if (role === 'ADMIN') {
+    return '/dashboard'
+  }
+  if (role === 'STUDENT') {
+    return '/my-awards'
+  }
+  return '/competitions'
+}
+
+/**
+ * 向服务端确认当前登录用户（/auth/me），并回写本地缓存。
+ * 本地 localStorage 的 role 可被篡改，只有服务端返回的身份才可信。
+ */
+async function resolveCurrentUser() {
+  try {
+    const res = await getCurrentUser()
+    const data = res?.data
+    if (!data || !data.role) {
+      return null
+    }
+    const basic = {
+      id: data.id,
+      username: data.username,
+      nickname: data.nickname || '',
+      role: data.role,
+      avatar: data.avatar || '',
+      phone: data.phone || '',
+      bio: data.bio || '',
+      contactInfo: data.contactInfo || '',
+    }
+    localStorage.setItem('userInfo', JSON.stringify(basic))
+    return basic
+  } catch {
+    // 401/403 等：会话失效或账号被禁用，清除本地状态后回登录页
+    localStorage.removeItem('token')
+    localStorage.removeItem('userInfo')
+    return null
+  }
+}
+
+export async function authGuard(to, _from, next) {
   const token = localStorage.getItem('token')
-  const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
-  if (to.path !== '/login' && !token) {
+
+  if (to.path === '/login') {
+    if (!token) {
+      next()
+      return
+    }
+    const user = await resolveCurrentUser()
+    next(user ? getHomePath(user.role) : undefined)
+    return
+  }
+
+  if (!token) {
     next('/login')
     return
   }
-  if (to.path === '/login' && token) {
-    next(getHomePathByRole())
-    return
-  }
-  if (to.path === '/') {
-    next(getHomePathByRole())
-    return
-  }
-  if (to.meta?.roles && !to.meta.roles.includes(userInfo.role)) {
-    next(getHomePathByRole())
-    return
+
+  // 只有需要按角色做决策时才请求服务端，普通页面直接放行（接口层仍有鉴权）
+  const needsRoleCheck = to.path === '/' || Array.isArray(to.meta?.roles)
+  if (needsRoleCheck) {
+    const user = await resolveCurrentUser()
+    if (!user) {
+      next('/login')
+      return
+    }
+    if (to.path === '/') {
+      next(getHomePath(user.role))
+      return
+    }
+    if (!to.meta.roles.includes(user.role)) {
+      next(getHomePath(user.role))
+      return
+    }
   }
   next()
 }

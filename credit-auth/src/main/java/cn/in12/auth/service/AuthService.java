@@ -60,6 +60,24 @@ public class AuthService {
         return result;
     }
 
+    /**
+     * 查询当前登录用户（以数据库为准，避免角色/禁用状态被本地缓存绕过）。
+     */
+    public User currentUser(Long userId) {
+        if (userId == null) {
+            throw new BizException(401, "未登录或登录状态失效");
+        }
+        User user = authMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException(401, "用户不存在或登录状态失效");
+        }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BizException(403, "账号已被禁用，请联系管理员");
+        }
+        user.setPassword(null);
+        return user;
+    }
+
     private void checkLocked(String username) {
         Attempt attempt = attempts.get(username);
         if (attempt != null && attempt.lockedUntil() > System.currentTimeMillis()) {
