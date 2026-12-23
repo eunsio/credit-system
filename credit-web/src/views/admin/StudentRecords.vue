@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <el-table :data="pagedStudents" stripe v-loading="loading" style="width: 100%">
+      <el-table v-loading="loading" :data="pagedStudents" stripe style="width: 100%">
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column label="学生信息" min-width="200">
           <template #default="{ row }">
@@ -94,9 +94,9 @@
           :page-sizes="[10, 20, 50]"
           :total="filteredStudents.length"
           layout="total, sizes, prev, pager, next, jumper"
+          background
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
-          background
         />
       </div>
     </el-card>
@@ -124,7 +124,7 @@
           获奖记录（{{ studentAwards.length }} 条）
         </h4>
 
-        <el-table :data="studentAwards" stripe size="small" v-loading="loadingAwards">
+        <el-table v-loading="loadingAwards" :data="studentAwards" stripe size="small">
           <el-table-column prop="id" label="#" width="50" />
           <el-table-column prop="awardTitle" label="获奖名称" min-width="200" show-overflow-tooltip />
           <el-table-column label="获得学分" width="90" align="center">
@@ -155,8 +155,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { User, UserFilled, Medal, DataAnalysis, TrendCharts, View, Search, Document } from '@element-plus/icons-vue'
-import { getMyAwards } from '@/api/apply'
-import { getAllStudents } from '@/api/user'
+import { getMyAwards, getStudentCredits } from '@/api/apply'
 
 function getCurrentAcademicYear() {
   const now = new Date()
@@ -214,42 +213,18 @@ const avgCredits = computed(() => {
 async function fetchStudents() {
   loading.value = true
   try {
-    const res = await getAllStudents(1, 9999)
-    let allUsers = res.data.records || []
-
-    const enriched = []
-    for (const u of allUsers) {
-      try {
-        if (academicYear.value === '全部') {
-          const allYearOptions = yearOptions.filter(y => y !== '全部')
-          let totalAwardCount = 0
-          let totalScoreSum = 0
-          for (const year of allYearOptions) {
-            const awardRes = await getMyAwards(u.id, year)
-            const awards = awardRes.data || []
-            totalAwardCount += awards.length
-            totalScoreSum += awards.reduce((sum, a) => sum + (Number(a.creditScore) || 0), 0)
-          }
-          enriched.push({
-            ...u,
-            awardCount: totalAwardCount,
-            totalScore: totalScoreSum,
-          })
-        } else {
-          const awardRes = await getMyAwards(u.id, academicYear.value)
-          const awards = awardRes.data || []
-          enriched.push({
-            ...u,
-            awardCount: awards.length,
-            totalScore: awards.reduce((sum, a) => sum + (Number(a.creditScore) || 0), 0),
-          })
-        }
-      } catch {
-        enriched.push({ ...u, awardCount: 0, totalScore: 0 })
-      }
-    }
-
-    students.value = enriched.sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0))
+    // 单次聚合请求：后端按学年一次性返回全部学生的学分汇总，避免逐人请求（N+1）
+    const res = await getStudentCredits(academicYear.value)
+    const rows = res.data || []
+    students.value = rows.map((r) => ({
+      id: r.userId,
+      username: r.username,
+      nickname: r.nickname,
+      phone: r.phone,
+      avatar: r.avatar,
+      awardCount: Number(r.awardCount) || 0,
+      totalScore: Number(r.totalCredits) || 0,
+    }))
     pageNum.value = 1
   } catch {
     ElMessage.error('获取学生数据失败')

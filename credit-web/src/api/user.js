@@ -20,10 +20,8 @@ export function updateUserInfo(data) {
   return request.put('/user/update', data)
 }
 
-export function updatePassword(id, oldPassword, newPassword) {
-  return request.put('/user/password', null, {
-    params: { id, oldPassword, newPassword },
-  })
+export function updatePassword(oldPassword, newPassword) {
+  return request.put('/user/password', { oldPassword, newPassword })
 }
 
 export function getInstructors(page = 1, size = 10) {

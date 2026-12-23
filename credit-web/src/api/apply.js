@@ -1,5 +1,9 @@
 import request from './request'
 
+/**
+ * 提交申领：userId / status 等身份字段由服务端根据登录态写入。
+ * data: { awardTitle, imageUrl, creditScore?, academicYear? }
+ */
 export function submitApply(data) {
   return request.post('/apply/submit', data)
 }
@@ -18,18 +22,32 @@ export function getTotalScore(userId) {
   return request.get(`/apply/total-score/${userId}`)
 }
 
-export function getAllApplies(page = 1, size = 10) {
-  return request.get('/apply/all', { params: { page, size } })
+export function getAllApplies(page = 1, size = 10, status) {
+  const params = { page, size }
+  if (status !== undefined && status !== null) params.status = status
+  return request.get('/apply/all', { params })
 }
 
-export function auditApply(id, status, remark, auditorId) {
-  return request.put('/apply/audit', null, {
-    params: { id, status, remark, auditorId },
-  })
+/**
+ * 审批：审批人取当前登录管理员，不接受 auditorId 参数。
+ * @param {{ id: number, status: 1|2, remark?: string, creditScore?: number }} payload
+ */
+export function auditApply(payload) {
+  return request.put('/apply/audit', payload)
 }
 
 export function getDashboard() {
   return request.get('/apply/stat/dashboard')
+}
+
+/**
+ * 全部学生某学年的已批准学分汇总（一次请求，替代逐学生查询）。
+ * @param {string} academicYear 传 '全部' 或省略表示全部学年
+ */
+export function getStudentCredits(academicYear) {
+  return request.get('/apply/stat/students', {
+    params: academicYear && academicYear !== '全部' ? { academicYear } : {},
+  })
 }
 
 export function deleteApply(id) {

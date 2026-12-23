@@ -18,7 +18,7 @@
         </div>
       </template>
 
-      <el-table :data="list" stripe v-loading="loading" class="clickable-table" @row-click="handleView">
+      <el-table v-loading="loading" :data="list" stripe class="clickable-table" @row-click="handleView">
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column label="类型" width="100" align="center">
           <template #default="{ row }">
@@ -131,7 +131,7 @@ async function handleSubmit() {
     }
     dialogVisible.value = false
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function handleDelete(id) {
@@ -140,7 +140,7 @@ async function handleDelete(id) {
     await deletePost(id)
     ElMessage.success('删除成功')
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 onMounted(fetchList)

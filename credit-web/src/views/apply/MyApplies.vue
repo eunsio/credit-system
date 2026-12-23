@@ -25,7 +25,7 @@
         <span class="total-value">{{ totalScore }}</span>
         <span class="total-unit">分</span>
       </div>
-      <el-table :data="records" stripe v-loading="loading">
+      <el-table v-loading="loading" :data="records" stripe>
         <el-table-column prop="id" label="ID" width="60" />
         <el-table-column prop="awardTitle" label="获奖名称" min-width="200" show-overflow-tooltip />
         <el-table-column label="获得学分" width="110">
@@ -35,7 +35,7 @@
         </el-table-column>
         <el-table-column prop="academicYear" label="学年" width="120" />
         <el-table-column label="状态" width="100">
-          <template #default="{ row }">
+          <template #default>
             <span class="status-approved-sm">
               <span class="dot-sm" />
               已批准

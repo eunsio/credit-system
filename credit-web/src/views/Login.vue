@@ -60,15 +60,14 @@
           <el-button
             type="primary"
             :loading="loading"
-            @click="handleLogin"
             class="login-btn"
+            @click="handleLogin"
           >
             <span v-if="!loading">登 录 系 统</span>
             <span v-else>登录中...</span>
           </el-button>
         </el-form-item>
       </el-form>
-
     </div>
 
     <!-- 底部版本信息 -->
@@ -142,8 +141,15 @@ async function handleLogin() {
     userStore.userInfo = baseUserInfo
     ElMessage.success({ message: '欢迎回来！', duration: 1200 })
     router.push('/')
-  } catch {
-    ElMessage.error('用户名或密码错误，请重试')
+  } catch (err) {
+    // 后端已返回具体错误信息（账号或密码错误 / 账号禁用 / 尝试过多），此处不再覆盖
+    const status = err?.response?.status
+    const msg = err?.response?.data?.message
+    if (status === 401) {
+      ElMessage.error(msg || '用户名或密码错误，请重试')
+    } else if (msg) {
+      ElMessage.error(msg)
+    }
   } finally {
     loading.value = false
   }

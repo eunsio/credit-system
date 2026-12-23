@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-function getHomePathByRole() {
+export function getHomePathByRole() {
   const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
   if (userInfo.role === 'ADMIN') {
     return '/dashboard'
@@ -112,7 +112,7 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to, from, next) => {
+export function authGuard(to, _from, next) {
   const token = localStorage.getItem('token')
   const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
   if (to.path !== '/login' && !token) {
@@ -132,6 +132,8 @@ router.beforeEach((to, from, next) => {
     return
   }
   next()
-})
+}
+
+router.beforeEach(authGuard)
 
 export default router

@@ -17,7 +17,6 @@
         active-text-color="#409EFF"
         class="side-menu"
       >
-
         <el-menu-item index="/profile">
           <el-icon><User /></el-icon>
           <span>个人信息</span>
@@ -93,7 +92,7 @@
           </div>
           <span class="header-nickname">{{ userInfo?.nickname || userInfo?.username }}</span>
           <el-tag :type="roleTagType[userInfo?.role]" size="small" round>{{ roleMap[userInfo?.role] || '' }}</el-tag>
-          <el-button text circle :icon="SwitchButton" @click="handleLogout" title="退出登录" />
+          <el-button text circle :icon="SwitchButton" title="退出登录" @click="handleLogout" />
         </div>
       </el-header>
       <el-main class="layout-main">
@@ -107,7 +106,7 @@
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { HomeFilled, UserFilled, SwitchButton, DataLine } from '@element-plus/icons-vue'
+import { HomeFilled, UserFilled, SwitchButton } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()

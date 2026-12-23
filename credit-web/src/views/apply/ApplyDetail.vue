@@ -18,7 +18,7 @@
           </div>
         </div>
       </template>
-      <el-table :data="records" stripe v-loading="loading">
+      <el-table v-loading="loading" :data="records" stripe>
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column prop="awardTitle" label="获奖名称" min-width="200" show-overflow-tooltip />
         <el-table-column prop="creditScore" label="学分" width="80" align="center">
@@ -139,7 +139,7 @@ async function handleWithdraw(row) {
     await withdrawApply(row.id)
     ElMessage.success('撤回成功')
     fetchRecords()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 onMounted(fetchRecords)

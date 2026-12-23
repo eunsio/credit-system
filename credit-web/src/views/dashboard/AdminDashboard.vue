@@ -7,7 +7,7 @@
 
     <el-row :gutter="20" style="margin-bottom: 20px">
       <el-col :xs="12" :sm="6">
-        <el-card shadow="never" class="stat-card" v-loading="loading">
+        <el-card v-loading="loading" shadow="never" class="stat-card">
           <div class="stat-inner">
             <div class="stat-icon-box" style="background: linear-gradient(135deg, #409EFF, #66b1ff)">
               <el-icon :size="22" color="#fff"><User /></el-icon>
@@ -20,7 +20,7 @@
         </el-card>
       </el-col>
       <el-col :xs="12" :sm="6">
-        <el-card shadow="never" class="stat-card" v-loading="loading">
+        <el-card v-loading="loading" shadow="never" class="stat-card">
           <div class="stat-inner">
             <div class="stat-icon-box" style="background: linear-gradient(135deg, #67c23a, #85ce61)">
               <el-icon :size="22" color="#fff"><Document /></el-icon>
@@ -33,7 +33,7 @@
         </el-card>
       </el-col>
       <el-col :xs="12" :sm="6">
-        <el-card shadow="never" class="stat-card" v-loading="loading">
+        <el-card v-loading="loading" shadow="never" class="stat-card">
           <div class="stat-inner">
             <div class="stat-icon-box" style="background: linear-gradient(135deg, #e6a23c, #eebe77)">
               <el-icon :size="22" color="#fff"><Clock /></el-icon>
@@ -46,7 +46,7 @@
         </el-card>
       </el-col>
       <el-col :xs="12" :sm="6">
-        <el-card shadow="never" class="stat-card" v-loading="loading">
+        <el-card v-loading="loading" shadow="never" class="stat-card">
           <div class="stat-inner">
             <div class="stat-icon-box" style="background: linear-gradient(135deg, #f56c6c, #f89898)">
               <el-icon :size="22" color="#fff"><Medal /></el-icon>
@@ -62,12 +62,12 @@
 
     <el-row :gutter="20" style="margin-bottom: 20px">
       <el-col :xs="24" :lg="8">
-        <el-card header="申领状态分布" shadow="never" v-loading="loading">
+        <el-card v-loading="loading" header="申领状态分布" shadow="never">
           <div ref="pieChartRef" style="height: 300px" />
         </el-card>
       </el-col>
       <el-col :xs="24" :lg="16">
-        <el-card header="各学年申领统计" shadow="never" v-loading="loading">
+        <el-card v-loading="loading" header="各学年申领统计" shadow="never">
           <div ref="barChartRef" style="height: 300px" />
         </el-card>
       </el-col>
@@ -75,7 +75,7 @@
 
     <el-row :gutter="20" style="margin-bottom: 20px">
       <el-col :xs="24" :lg="24">
-        <el-card header="各年级获奖统计" shadow="never" v-loading="loading">
+        <el-card v-loading="loading" header="各年级获奖统计" shadow="never">
           <el-table :data="data.gradeStats" size="small" max-height="300" stripe>
             <el-table-column prop="academicYear" label="学年" />
             <el-table-column prop="studentCount" label="获奖人数" />
@@ -87,7 +87,7 @@
     </el-row>
 
     <!-- 学生数据统计 -->
-    <el-card shadow="never" v-loading="loadingStudents">
+    <el-card v-loading="loadingStudents" shadow="never">
       <template #header>
         <div class="card-header">
           <div class="header-left">
@@ -176,9 +176,9 @@
           :page-sizes="[10, 20, 50]"
           :total="filteredStudents.length"
           layout="total, sizes, prev, pager, next, jumper"
+          background
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
-          background
         />
       </div>
     </el-card>
@@ -206,7 +206,7 @@
           获奖记录（{{ studentAwards.length }} 条）
         </h4>
 
-        <el-table :data="studentAwards" stripe size="small" v-loading="loadingAwards">
+        <el-table v-loading="loadingAwards" :data="studentAwards" stripe size="small">
           <el-table-column prop="id" label="#" width="50" />
           <el-table-column prop="awardTitle" label="获奖名称" min-width="200" show-overflow-tooltip />
           <el-table-column label="获得学分" width="90" align="center">
@@ -236,12 +236,17 @@
 <script setup>
 import { onMounted, onUnmounted, reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { PieChart, BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+// 按需引入，避免把整个 ECharts 打进主包（原全量引入使该路由 chunk 超过 1MB）
+echarts.use([PieChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 import { ElMessage } from 'element-plus'
 import { User, UserFilled, Medal, DataAnalysis, TrendCharts, View, Search, Document } from '@element-plus/icons-vue'
 import { getDashboard } from '@/api/apply'
-import { getMyAwards } from '@/api/apply'
-import { getAllStudents } from '@/api/user'
+import { getMyAwards, getStudentCredits } from '@/api/apply'
 
 const data = reactive({
   totalStudents: 0, totalApplies: 0, pendingCount: 0,
@@ -363,42 +368,18 @@ const avgCredits = computed(() => {
 async function fetchStudents() {
   loadingStudents.value = true
   try {
-    const res = await getAllStudents(1, 9999)
-    let allUsers = res.data.records || []
-
-    const enriched = []
-    for (const u of allUsers) {
-      try {
-        if (academicYear.value === '全部') {
-          const allYearOptions = yearOptions.filter(y => y !== '全部')
-          let totalAwardCount = 0
-          let totalScoreSum = 0
-          for (const year of allYearOptions) {
-            const awardRes = await getMyAwards(u.id, year)
-            const awards = awardRes.data || []
-            totalAwardCount += awards.length
-            totalScoreSum += awards.reduce((sum, a) => sum + (Number(a.creditScore) || 0), 0)
-          }
-          enriched.push({
-            ...u,
-            awardCount: totalAwardCount,
-            totalScore: totalScoreSum,
-          })
-        } else {
-          const awardRes = await getMyAwards(u.id, academicYear.value)
-          const awards = awardRes.data || []
-          enriched.push({
-            ...u,
-            awardCount: awards.length,
-            totalScore: awards.reduce((sum, a) => sum + (Number(a.creditScore) || 0), 0),
-          })
-        }
-      } catch {
-        enriched.push({ ...u, awardCount: 0, totalScore: 0 })
-      }
-    }
-
-    students.value = enriched.sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0))
+    // 单次聚合请求：后端按学年一次性返回全部学生的学分汇总，避免逐人请求（N+1）
+    const res = await getStudentCredits(academicYear.value)
+    const rows = res.data || []
+    students.value = rows.map((r) => ({
+      id: r.userId,
+      username: r.username,
+      nickname: r.nickname,
+      phone: r.phone,
+      avatar: r.avatar,
+      awardCount: Number(r.awardCount) || 0,
+      totalScore: Number(r.totalCredits) || 0,
+    }))
     pageNum.value = 1
   } catch {
     ElMessage.error('获取学生数据失败')

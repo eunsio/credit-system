@@ -31,7 +31,7 @@
         </div>
       </template>
 
-      <el-table :key="activeTab" :data="pagedList" stripe v-loading="loading" style="width: 100%" class="clickable-table" @row-click="handleDetail">
+      <el-table :key="activeTab" v-loading="loading" :data="pagedList" stripe style="width: 100%" class="clickable-table" @row-click="handleDetail">
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column v-if="activeTab === 'all'" label="类型" width="100" align="center">
           <template #default="{ row }">
@@ -59,17 +59,17 @@
       </el-table>
 
       <div class="pagination-wrap">
-          <el-pagination
-            v-model:current-page="pageNum"
-            v-model:page-size="pageSize"
-            :page-sizes="[10, 20, 50]"
-            :total="filteredList.length"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="handleSizeChange"
-            @current-change="handleCurrentChange"
-            background
-          />
-        </div>
+        <el-pagination
+          v-model:current-page="pageNum"
+          v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="filteredList.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="550px" destroy-on-close>
@@ -118,7 +118,7 @@
               maxlength="1000"
               show-word-limit
             />
-            <button type="button" class="reply-submit-btn" @click="handleSubmitReply" :disabled="!replyContent.trim()">
+            <button type="button" class="reply-submit-btn" :disabled="!replyContent.trim()" @click="handleSubmitReply">
               <el-icon><Promotion /></el-icon> 发表回复
             </button>
           </div>
@@ -213,7 +213,7 @@ async function handleSubmit() {
     ElMessage.success('发布成功')
     dialogVisible.value = false
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 function handleDetail(row) {
@@ -243,7 +243,7 @@ async function handleSubmitReply() {
     ElMessage.success('回复成功')
     replyContent.value = ''
     await fetchReplies()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function handleDeleteReply(id) {
@@ -251,7 +251,7 @@ async function handleDeleteReply(id) {
     await deleteReply(id)
     ElMessage.success('删除成功')
     await fetchReplies()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function handleDelete(id) {
@@ -260,7 +260,7 @@ async function handleDelete(id) {
     await deletePost(id)
     ElMessage.success('删除成功')
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function fetchList() {

@@ -16,7 +16,7 @@
             </div>
             <h3 class="avatar-name">{{ form.nickname || form.username }}</h3>
             <el-tag size="small" round>{{ form.username }}</el-tag>
-            <el-dropdown trigger="click" @command="handleAvatarCommand" style="margin-top: 20px">
+            <el-dropdown trigger="click" style="margin-top: 20px" @command="handleAvatarCommand">
               <el-button round size="small">
                 <el-icon><Camera /></el-icon> 更换头像
                 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -71,7 +71,7 @@
         </div>
         <template #footer>
           <el-button @click="cdnDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleCdnConfirm" :disabled="!cdnUrl">确认设置</el-button>
+          <el-button type="primary" :disabled="!cdnUrl" @click="handleCdnConfirm">确认设置</el-button>
         </template>
       </el-dialog>
 
@@ -99,10 +99,10 @@
                 <el-form-item label="手机号">
                   <div class="field-with-edit">
                     <el-input v-model="form.phone" placeholder="请输入手机号" maxlength="20" :disabled="!editingFields.phone" />
-                    <button type="button" class="edit-btn" @click="handleEditPhone" v-if="!editingFields.phone">
+                    <button v-if="!editingFields.phone" type="button" class="edit-btn" @click="handleEditPhone">
                       <el-icon><Edit /></el-icon> 修改
                     </button>
-                    <button type="button" class="edit-btn edit-btn-save" @click="handleSaveField('phone')" v-else>
+                    <button v-else type="button" class="edit-btn edit-btn-save" @click="handleSaveField('phone')">
                       <el-icon><Check /></el-icon> 完成
                     </button>
                   </div>
@@ -112,10 +112,10 @@
                 <el-form-item label="联系方式">
                   <div class="field-with-edit">
                     <el-input v-model="form.contactInfo" placeholder="邮箱/办公室地址" maxlength="100" :disabled="!editingFields.contactInfo" />
-                    <button type="button" class="edit-btn" @click="toggleEdit('contactInfo')" v-if="!editingFields.contactInfo">
+                    <button v-if="!editingFields.contactInfo" type="button" class="edit-btn" @click="toggleEdit('contactInfo')">
                       <el-icon><Edit /></el-icon> 修改
                     </button>
-                    <button type="button" class="edit-btn edit-btn-save" @click="handleSaveField('contactInfo')" v-else>
+                    <button v-else type="button" class="edit-btn edit-btn-save" @click="handleSaveField('contactInfo')">
                       <el-icon><Check /></el-icon> 完成
                     </button>
                   </div>
@@ -265,7 +265,7 @@ async function handleSave() {
     Object.assign(userStore.userInfo, form)
     localStorage.setItem('userInfo', JSON.stringify(userStore.userInfo))
     ElMessage.success('修改成功')
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 </script>
 

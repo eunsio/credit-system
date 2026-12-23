@@ -17,7 +17,7 @@
           </el-button>
         </div>
       </template>
-      <el-table :data="pagedList" stripe v-loading="loading" class="clickable-table" @row-click="handleViewDetail">
+      <el-table v-loading="loading" :data="pagedList" stripe class="clickable-table" @row-click="handleViewDetail">
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column label="姓名" width="140">
           <template #default="{ row }">
@@ -50,9 +50,9 @@
           :page-sizes="[10, 20, 50]"
           :total="list.length"
           layout="total, sizes, prev, pager, next, jumper"
+          background
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
-          background
         />
       </div>
     </el-card>
@@ -65,7 +65,7 @@
         <el-form-item label="姓名">
           <el-input v-model="form.nickname" placeholder="请输入姓名" maxlength="30" />
         </el-form-item>
-        <el-form-item label="密码" v-if="!editId">
+        <el-form-item v-if="!editId" label="密码">
           <el-input v-model="form.password" placeholder="请输入初始密码" maxlength="100" />
         </el-form-item>
         <el-form-item label="手机号">
@@ -124,7 +124,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { School, Plus, Edit, Delete, UserFilled, Phone, Message, Document } from '@element-plus/icons-vue'
+import { School, Plus, Edit, Delete, Phone, Message, Document } from '@element-plus/icons-vue'
 import { getInstructors, addInstructor, updateInstructor, deleteInstructor } from '@/api/user'
 
 const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
@@ -196,7 +196,7 @@ async function handleSubmit() {
     }
     dialogVisible.value = false
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function handleDelete(id) {
@@ -205,7 +205,7 @@ async function handleDelete(id) {
     await deleteInstructor(id)
     ElMessage.success('删除成功')
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function fetchList() {

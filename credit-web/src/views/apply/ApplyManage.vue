@@ -108,7 +108,7 @@
           </div>
         </template>
 
-        <el-table :data="pagedList" stripe v-loading="loading" style="width: 100%" class="clickable-table" @row-click="handleDetail">
+        <el-table v-loading="loading" :data="pagedList" stripe style="width: 100%" class="clickable-table" @row-click="handleDetail">
           <el-table-column prop="id" label="ID" width="60" />
           <el-table-column prop="userId" label="学生ID" width="80" />
           <el-table-column prop="awardTitle" label="获奖名称" min-width="200" show-overflow-tooltip />
@@ -136,6 +136,15 @@
               <template v-else>
                 <span v-if="row.auditRemark" :style="{ color: row.status === 1 ? '#67c23a' : row.status === 2 ? '#f56c6c' : '#94a3b8', fontSize: '12px' }">{{ row.auditRemark }}</span>
                 <span v-else class="text-muted">-</span>
+                <button
+                  v-if="row.status === 2"
+                  type="button"
+                  class="action-btn action-pass"
+                  style="margin-left: 8px"
+                  @click.stop="handleAudit(row, 1)"
+                >
+                  复核通过
+                </button>
               </template>
             </template>
           </el-table-column>
@@ -158,17 +167,27 @@
             v-model:current-page="pageNum"
             v-model:page-size="pageSize"
             :page-sizes="[10, 20, 50]"
-            :total="filteredList.length"
+            :total="total"
             layout="total, sizes, prev, pager, next, jumper"
+            background
             @size-change="handleSizeChange"
             @current-change="handleCurrentChange"
-            background
           />
         </div>
       </el-card>
     </template>
 
-    <el-dialog v-model="auditDialogVisible" title="审批备注" width="420px" destroy-on-close>
+    <el-dialog
+      v-model="auditDialogVisible"
+      :title="currentAuditStatus === 1 ? '批准申领' : '驳回申领'"
+      width="460px"
+      destroy-on-close
+    >
+      <div v-if="currentAuditStatusCode === 1" style="margin-bottom: 14px">
+        <div class="audit-field-label">核准学分（0.5 的整数倍，最高 10 分）</div>
+        <el-input-number v-model="currentAuditScore" :min="0.5" :max="10" :precision="1" :step="0.5" />
+      </div>
+      <div class="audit-field-label">{{ currentAuditStatus === 1 ? '审批意见' : '驳回原因（必填）' }}</div>
       <el-input v-model="auditRemark" type="textarea" :rows="3" placeholder="请输入审批意见" maxlength="500" show-word-limit />
       <template #footer>
         <button type="button" class="dialog-cancel-btn" @click="auditDialogVisible = false">取消</button>
@@ -225,7 +244,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCloseFilled, Checked, Check, View, Select, CloseBold, Delete, UploadFilled } from '@element-plus/icons-vue'
-import { submitApply, getAllApplies, auditApply, deleteApply } from '@/api/apply'
+import { submitApply, getAllApplies, auditApply, deleteApply, getDashboard } from '@/api/apply'
 import { deleteFile } from '@/api/user'
 
 const route = useRoute()
@@ -264,11 +283,15 @@ const yearOptions = buildYearOptions()
 form.academicYear = getCurrentAcademicYear()
 
 const list = ref([])
+const total = ref(0)
+const stats = reactive({ pending: 0, approved: 0, rejected: 0 })
 const loading = ref(false)
 const auditDialogVisible = ref(false)
 const auditRemark = ref('')
 const currentAuditRow = ref(null)
 const currentAuditStatus = ref(null)
+const currentAuditStatusCode = ref(null)
+const currentAuditScore = ref(1)
 const detailVisible = ref(false)
 const detailRow = ref(null)
 const submitted = ref(false)
@@ -279,23 +302,15 @@ const uploadAction = '/api/user/upload'
 const uploadHeaders = { Authorization: 'Bearer ' + localStorage.getItem('token') }
 
 const activeTab = ref(['pending', 'approved', 'rejected'].includes(route.query.status) ? route.query.status : 'pending')
-const counts = computed(() => ({
-  pending: list.value.filter(r => r.status === 0).length,
-  approved: list.value.filter(r => r.status === 1).length,
-  rejected: list.value.filter(r => r.status === 2).length,
-}))
-const filteredList = computed(() => {
-  const statusMapTab = { pending: 0, approved: 1, rejected: 2 }
-  return list.value.filter(r => r.status === statusMapTab[activeTab.value])
-})
-const pagedList = computed(() => {
-  const start = (pageNum.value - 1) * pageSize.value
-  return filteredList.value.slice(start, start + pageSize.value)
-})
+const statusCodeMap = { pending: 0, approved: 1, rejected: 2 }
+const counts = computed(() => stats)
+// 服务端分页：列表本身即当前页数据，不再在前端切片
+const pagedList = computed(() => list.value)
 
 function switchTab(tab) {
   activeTab.value = tab
   pageNum.value = 1
+  fetchList()
 }
 
 const hasFormData = computed(() => {
@@ -365,24 +380,31 @@ async function handleSubmit() {
     submitted.value = true
     ElMessage.success('申领已提交')
     resetForm()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function fetchList() {
   if (!isAuditMode.value) return
   loading.value = true
   try {
-    const res = await getAllApplies(pageNum.value, pageSize.value)
-    list.value = res.data.records || []
+    const [pageRes, statRes] = await Promise.all([
+      getAllApplies(pageNum.value, pageSize.value, statusCodeMap[activeTab.value]),
+      getDashboard(),
+    ])
+    list.value = pageRes.data.records || []
+    total.value = pageRes.data.total || 0
+    const d = statRes.data || {}
+    stats.pending = d.pendingCount || 0
+    stats.approved = d.approvedCount || 0
+    stats.rejected = d.rejectedCount || 0
+  } catch {
+    // 错误提示由请求拦截器统一处理
   } finally { loading.value = false }
 }
 
 function handleSizeChange(val) {
   pageSize.value = val
-  const maxPage = Math.ceil(filteredList.value.length / pageSize.value) || 1
-  if (pageNum.value > maxPage) {
-    pageNum.value = maxPage
-  }
+  pageNum.value = 1
   fetchList()
 }
 
@@ -394,7 +416,9 @@ function handleCurrentChange(val) {
 function handleAudit(row, status) {
   currentAuditRow.value = row
   currentAuditStatus.value = status
-  auditRemark.value = status === 1 ? '证书核验无误，予以认定' : '材料不符合认定标准'
+  currentAuditStatusCode.value = status
+  currentAuditScore.value = Number(row.creditScore) || 1
+  auditRemark.value = status === 1 ? '证书核验无误，予以认定' : ''
   auditDialogVisible.value = true
 }
 
@@ -415,16 +439,26 @@ async function handleDelete(row) {
     await deleteApply(row.id)
     ElMessage.success('删除成功')
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function confirmAudit() {
+  const status = currentAuditStatus.value
+  if (status === 2 && !auditRemark.value.trim()) {
+    ElMessage.warning('驳回时必须填写驳回原因')
+    return
+  }
   try {
-    await auditApply(currentAuditRow.value.id, currentAuditStatus.value, auditRemark.value, userInfo.id)
-    ElMessage.success(currentAuditStatus.value === 1 ? '已批准' : '已驳回')
+    await auditApply({
+      id: currentAuditRow.value.id,
+      status,
+      remark: auditRemark.value.trim(),
+      creditScore: status === 1 ? currentAuditScore.value : undefined,
+    })
+    ElMessage.success(status === 1 ? '已批准' : '已驳回')
     auditDialogVisible.value = false
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 onMounted(fetchList)
@@ -440,6 +474,12 @@ onMounted(fetchList)
   color: var(--text-primary);
 }
 .text-muted { color: var(--text-disabled); }
+.audit-field-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
 
 /* ===== 卡片头部 ===== */
 .card-header {

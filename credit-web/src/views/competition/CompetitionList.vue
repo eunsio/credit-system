@@ -23,7 +23,7 @@
         <el-checkbox v-model="showActiveOnly">仅显示进行中和即将开始的</el-checkbox>
       </div>
 
-      <el-table :data="displayList" stripe v-loading="loading" style="width: 100%" class="clickable-table" @row-click="handleViewDetail">
+      <el-table v-loading="loading" :data="displayList" stripe style="width: 100%" class="clickable-table" @row-click="handleViewDetail">
         <el-table-column prop="id" label="#" width="55" align="center" />
         <el-table-column prop="title" label="比赛名称" min-width="200" show-overflow-tooltip />
         <el-table-column prop="content" label="比赛详情" min-width="220" />
@@ -63,9 +63,9 @@
           :page-sizes="[10, 20, 50]"
           :total="displayTotal"
           layout="total, sizes, prev, pager, next, jumper"
+          background
           @size-change="fetchList"
           @current-change="fetchList"
-          background
         />
       </div>
     </el-card>
@@ -125,7 +125,7 @@
             <span class="detail-label"><el-icon><Document /></el-icon> 比赛详情</span>
             <span class="detail-value detail-bio">{{ detailData.content || '暂无详情' }}</span>
           </div>
-          <div class="detail-row" v-if="detailData.registrationUrl">
+          <div v-if="detailData.registrationUrl" class="detail-row">
             <span class="detail-label"><el-icon><Link /></el-icon> 报名链接</span>
             <a :href="detailData.registrationUrl" target="_blank" class="detail-link">{{ detailData.registrationUrl }}</a>
           </div>
@@ -281,7 +281,7 @@ async function handleSubmit() {
     }
     dialogVisible.value = false
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function handleDelete(id) {
@@ -290,7 +290,7 @@ async function handleDelete(id) {
     await deleteCompetition(id)
     ElMessage.success('删除成功')
     fetchList()
-  } catch { }
+  } catch { /* 错误提示由请求拦截器统一处理 */ }
 }
 
 async function fetchList() {
