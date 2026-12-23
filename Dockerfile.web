@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # 前端镜像（构建上下文为仓库根目录，便于同时拷贝 nginx.conf）
 # 用法：docker build -f Dockerfile.web -t credit-web:1.0.0 .
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY credit-web/package*.json ./
 RUN npm ci --no-audit --no-fund
