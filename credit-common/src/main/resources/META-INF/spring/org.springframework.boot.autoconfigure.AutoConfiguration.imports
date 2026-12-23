@@ -2,3 +2,4 @@ cn.in12.common.config.JwtAutoConfig
 cn.in12.common.config.MybatisPlusAutoConfig
 cn.in12.common.web.WebMvcAutoConfig
 cn.in12.common.config.SecurityAutoConfig
+cn.in12.common.config.FeignTraceAutoConfig

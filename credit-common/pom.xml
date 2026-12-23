@@ -71,6 +71,28 @@
             <artifactId>jjwt-jackson</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Feign API（仅用于编译 TraceIdFeignInterceptor 可选拦截器，服务未引入 Feign 时不影响） -->
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-core</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- JSON 日志编码器（logback-spring.xml 使用，所有服务共用） -->
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+            <version>7.4</version>
+        </dependency>
+        <!-- Prometheus 指标注册（Actuator 暴露 /actuator/prometheus） -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <!-- SLF4J API（MDC 链路追踪） -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
         <!-- Spring Boot AutoConfiguration (optional, per service) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
