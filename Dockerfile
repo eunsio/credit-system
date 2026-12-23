@@ -16,7 +16,7 @@ RUN mvn -B -q -pl credit-common,${MODULE} -am -DskipTests dependency:go-offline 
 COPY . .
 RUN mvn -B -q -pl credit-common,${MODULE} -am -DskipTests package
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 ARG MODULE
 ENV TZ=Asia/Shanghai \
     JAVA_OPTS="-Xms256m -Xmx512m"
