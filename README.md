@@ -201,6 +201,9 @@ docker compose up -d --build
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:80` | 网关允许的跨域来源 |
 | `FILE_UPLOAD_DIR` | `uploads` | 证明图片保存目录（建议绝对路径） |
 | `MYBATIS_LOG_IMPL` | `NoLoggingImpl` | SQL 日志实现（调试可换 `StdOutImpl`） |
+| `LOGIN_RATE_LIMIT_MAX_PER_MINUTE` | `20` | 网关登录接口单 IP 每分钟最大请求数（0 或关闭开关可禁用） |
+| `LOGIN_RATE_LIMIT_ENABLED` | `true` | 是否启用网关登录限流 |
+| `VITE_API_BASE` | `/api` | 前端构建时接口前缀（同源 `/api` 由 Vite 代理 / Nginx 反代到网关） |
 
 ---
 
@@ -225,6 +228,13 @@ docker compose up -d --build
 | DELETE | `/apply/withdraw/{id}` | 本人/ADMIN | 撤回待审核记录 |
 | POST | `/user/upload` | 已登录 | 上传证明图片（类型 + 魔数校验） |
 | PUT | `/user/password` | 已登录 | 修改本人密码（需原密码） |
+
+### 健康检查
+
+6 个后端服务均接入 Spring Boot Actuator，仅暴露 `health` / `info`（`show-details: never`）：
+
+- 存活/就绪探针：`GET /actuator/health`、`/actuator/health/liveness`、`/actuator/health/readiness`（网关白名单放行，无需 Token）
+- 网关其他 `/actuator/**` 端点仍需鉴权；`docker-compose.yml` 中每个 Java 服务均基于 `/actuator/health` 配置 healthcheck，`credit-web` 等待网关健康后启动。
 
 完整列表见 `@Operation` 注解与 Knife4j 页面。
 
@@ -280,15 +290,35 @@ credit-system/
 ## 测试与质量
 
 ```bash
-mvn -B clean verify                        # 后端编译 + 单元测试（common 23 / gateway 12 / apply 20 / auth 9）
+mvn -B clean verify                        # 后端编译 + 单元测试 + JaCoCo 覆盖率门槛（共 137 个用例）
 cd credit-web
 npm run lint                               # ESLint 9 flat config + eslint-plugin-vue
-npm run test                               # Vitest 单元测试（jsdom，57 个用例）
-npm run test:coverage                      # 覆盖率报告（coverage/index.html）
+npm run test                               # Vitest 单元测试（jsdom，69 个用例）
+npm run test:coverage                      # 覆盖率报告 + 门槛（Statements/Lines ≥ 80%，Branches ≥ 75%，Functions ≥ 50%）
 npm run build                              # 前端生产构建
 ```
 
-CI（GitHub Actions）在每次 push / PR 时执行上述步骤，见 `.github/workflows/ci.yml`。
+后端测试分布（`target/surefire-reports`）：
+
+| 模块 | 用例数 | 覆盖内容 |
+| --- | --- | --- |
+| credit-common | 23 | JWT 签发校验、学分规则、图片魔数、AuthGuard、全局异常处理 |
+| credit-gateway | 21 | 网关鉴权/RBAC/白名单、登录限流（按 IP 计数、窗口过期） |
+| credit-auth | 9 | 登录、失败限流、禁用拦截、`/auth/me` |
+| credit-user | 25 | 资料/密码、指导教师管理、文件上传与路径穿越防护 |
+| credit-competition | 10 | 比赛 CRUD 权限与时间区间校验 |
+| credit-apply | 35 | 申领提交、审批状态机、越权、统计服务、图片清理 |
+| credit-community | 14 | 发帖/公告权限、作者与管理员删除/编辑权限、回复规则 |
+
+JaCoCo 覆盖率门槛（`mvn verify` 强制执行）：统计口径为 Controller/Service 业务类（排除 entity/dto/vo/config/mapper 及内部类），各模块 **行 ≥ 60%、分支 ≥ 50%**，报告输出到 `credit-*/target/site/jacoco/index.html`。实际基线：行 64.8%~94.9%、分支 52.2%~83.3%（common 行 64.8%、gateway 94.9%、auth 89.8%、user 75.9%、competition 81.2%、apply 94.8%、community 77.3%）。
+
+CI（GitHub Actions）在每次 push / PR 时执行：
+
+- `后端构建与测试`：`mvn clean verify`（编译 + 测试 + JaCoCo 门槛），上传覆盖率报告
+- `前端构建`：`lint` + `test:coverage` + `build`
+- `Docker 镜像构建冒烟`：构建 `credit-gateway` 后端镜像与 `credit-web` 前端镜像（不推送）
+
+见 `.github/workflows/ci.yml`。
 
 安全要点已在代码层面落实：
 
@@ -296,7 +326,7 @@ CI（GitHub Actions）在每次 push / PR 时执行上述步骤，见 `.github/w
 - 网关覆盖式写入 `X-User-Id`/`X-Username`/`X-Role`，客户端伪造身份头无效。
 - 管理端接口双重校验：网关 RBAC + 业务服务 `AuthGuard`。
 - 路由守卫向服务端 `/auth/me` 确认角色后再放行受限页面，篡改本地 `localStorage` 无效。
-- 密码全链路 BCrypt；登录失败 5 次锁定 5 分钟。
+- 密码全链路 BCrypt；登录失败 5 次锁定 5 分钟；网关层对 `/auth/login` 按 IP 限流（默认 20 次/分钟，返回 429）。
 - 图片上传白名单扩展名 + 文件头魔数校验，禁止路径穿越。
 - 统一异常处理，不向前端泄露堆栈与内部信息。
 

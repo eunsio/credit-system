@@ -17,6 +17,14 @@
 
 ### Added
 
+- 可观测性与健康检查：6 个后端服务接入 `spring-boot-starter-actuator`，仅暴露 `health` / `info`（`show-details: never`）并开启 liveness / readiness 探针；网关白名单放行 `/actuator/health/**`，`credit-auth` 安全配置同步放行；`docker-compose.yml` 为全部 Java 服务增加基于 `/actuator/health` 的 healthcheck，`credit-web` 等待网关健康后启动。
+- 网关登录限流：新增 `LoginRateLimitFilter`（按 `X-Real-IP` → `X-Forwarded-For` → 对端地址识别客户端，固定 60s 窗口，默认 20 次/分钟），超限返回 429 并带 `Retry-After: 60`；可通过 `LOGIN_RATE_LIMIT_MAX_PER_MINUTE` / `LOGIN_RATE_LIMIT_ENABLED` 调整。
+- JaCoCo 覆盖率门槛：根 POM 配置 `jacoco-maven-plugin 0.8.12`，`mvn verify` 强制校验行覆盖 ≥ 60%、分支覆盖 ≥ 50%（统计口径排除 entity/dto/vo/config/mapper 及内部类）；CI 上传各模块覆盖率报告。
+- 后端单测补全（64 → 137 个用例）：新增 `UserControllerTest`（17）、`FileControllerTest`（8）、`CompetitionControllerTest`（10）、`CommunityControllerTest`（14）、`StatServiceImplTest`（4）、`CreditApplyQueryAndCleanTest`（11）、`LoginRateLimitFilterTest`（7）；网关鉴权测试补充健康探针白名单用例。
+- 前端覆盖率门槛：Vitest 配置 `thresholds`（Statements/Lines ≥ 80%、Branches ≥ 75%、Functions ≥ 50%）；新增 `userApi.test.js`（9 个用例）补齐 `api/user.js` 参数约定测试，前端用例 57 → 69。
+- 前端接口前缀可配置：`request.js` 的 `baseURL` 改为 `import.meta.env.VITE_API_BASE || '/api'`，`.env.example` 增加 `VITE_API_BASE` 说明。
+- CI 新增 `Docker 镜像构建冒烟` job：构建 `credit-gateway` 后端镜像与 `credit-web` 前端镜像（不推送，启用 GHA 缓存）；前端 job 改跑 `npm run test:coverage`；新增并发分组自动取消过期运行。
+
 - 认证服务新增 `GET /auth/me`，以数据库为准返回当前登录用户并校验禁用状态；前端路由守卫改为异步向服务端确认角色后再放行受限页面，篡改 `localStorage.userInfo` 无法越权进入管理页面。
 - 演示数据证明图片：新增 `deploy/demo-uploads/` 40 张占位 PNG（按奖项名称生成），`init.sql` 中的外链全部改为 `/uploads/*.png`；`docker-compose` 下 `credit-user` 启动时自动补齐到共享上传卷。
 - `credit-auth` 新增 `AuthServiceTest`（9 个用例）：登录成功/失败/禁用/锁定、`/auth/me` 脱敏与异常分支。

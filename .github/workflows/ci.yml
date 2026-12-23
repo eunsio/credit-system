@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: 后端构建与测试
@@ -20,8 +24,17 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: 编译 + 单元测试
+      - name: 编译 + 单元测试 + 覆盖率门槛（JaCoCo）
         run: mvn -B -ntp clean verify
+      - name: 上传 JaCoCo 覆盖率报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports
+          path: |
+            credit-*/target/site/jacoco/
+          retention-days: 7
+          if-no-files-found: ignore
 
   frontend:
     name: 前端构建
@@ -38,5 +51,32 @@ jobs:
           cache-dependency-path: credit-web/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm run test
+      - name: 单元测试 + 覆盖率门槛
+        run: npm run test:coverage
       - run: npm run build
+
+  docker-build:
+    name: Docker 镜像构建冒烟
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 构建后端网关镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          build-args: |
+            MODULE=credit-gateway
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 构建前端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
