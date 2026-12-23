@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # 通用后端服务镜像：通过 ARG MODULE 指定要构建的模块
 # 用法：docker build --build-arg MODULE=credit-gateway -t credit-gateway:1.0.0 .
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 ARG MODULE
 WORKDIR /workspace
 COPY pom.xml ./
