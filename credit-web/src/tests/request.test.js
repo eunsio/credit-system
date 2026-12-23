@@ -103,4 +103,16 @@ describe('request 拦截器', () => {
     await expect(request.get('/competitions')).rejects.toThrow('Network Error')
     expect(ElMessage.error).toHaveBeenCalledWith('网络异常，请检查网络或稍后重试')
   })
+
+  it('未配置 VITE_API_BASE 时默认使用同源 /api', () => {
+    expect(request.defaults.baseURL).toBe('/api')
+  })
+
+  it('配置 VITE_API_BASE 后使用自定义网关地址', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_API_BASE', 'http://gateway.example.com')
+    const { default: customRequest } = await import('@/api/request')
+    expect(customRequest.defaults.baseURL).toBe('http://gateway.example.com')
+    vi.unstubAllEnvs()
+  })
 })

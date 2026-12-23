@@ -31,6 +31,13 @@ export default mergeConfig(
           'src/views/competition/CompetitionList.vue',
         ],
         exclude: ['src/**/*.test.js', 'src/tests/**'],
+        // 覆盖率门槛（当前基线：Stmts/Lines 89%、Branches 83%、Functions 55%，留出余量防回退）
+        thresholds: {
+          statements: 80,
+          branches: 75,
+          functions: 50,
+          lines: 80,
+        },
       },
     },
   })

@@ -2,7 +2,8 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
 const request = axios.create({
-  baseURL: '/api',
+  // 默认同源 /api（开发由 Vite 代理、生产由 Nginx 反代到网关）；可用 VITE_API_BASE 指向独立网关地址
+  baseURL: import.meta.env.VITE_API_BASE || '/api',
   timeout: 15000,
 })
 
