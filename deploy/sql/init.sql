@@ -83,6 +83,30 @@ CREATE TABLE IF NOT EXISTS `sys_post_reply` (
     INDEX `idx_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子回复表';
 
+-- 6. 业务审计日志表（与 credit-apply 的 Flyway V2 迁移保持一致）
+CREATE TABLE IF NOT EXISTS `sys_audit_log` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    `actor_id` BIGINT DEFAULT NULL COMMENT '操作人ID',
+    `actor_name` VARCHAR(50) DEFAULT NULL COMMENT '操作人用户名',
+    `actor_role` VARCHAR(20) DEFAULT NULL COMMENT '操作人角色',
+    `action` VARCHAR(50) NOT NULL COMMENT '操作类型: APPLY_SUBMIT / APPLY_AUDIT / APPLY_DELETE / APPLY_WITHDRAW',
+    `target_type` VARCHAR(50) DEFAULT NULL COMMENT '操作对象类型: CREDIT_APPLY',
+    `target_id` BIGINT DEFAULT NULL COMMENT '操作对象ID',
+    `detail` VARCHAR(1000) DEFAULT NULL COMMENT '操作详情',
+    `client_ip` VARCHAR(64) DEFAULT NULL COMMENT '客户端IP',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+    PRIMARY KEY (`id`),
+    INDEX `idx_audit_actor` (`actor_id`),
+    INDEX `idx_audit_target` (`target_type`, `target_id`),
+    INDEX `idx_audit_create_time` (`create_time`),
+    INDEX `idx_audit_action` (`action`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务审计日志表';
+
+-- 说明：
+--   init.sql 仅用于全新环境的首次初始化（Docker MySQL 首次启动时执行）。
+--   后续表结构变更统一通过 credit-apply 的 Flyway 迁移（src/main/resources/db/migration）管理。
+--   已由 init.sql 初始化的存量库首次启动时会自动 baseline 到 0，再执行 V1/V2（均幂等）。
+
 -- 预置测试数据
 
 -- 1. 用户数据 (密码均为 123456，仅用于本地演示；库中存放 BCrypt 哈希，请勿在生产环境保留默认口令)

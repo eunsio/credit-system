@@ -57,6 +57,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "PUT /apply/audit",
             "GET /apply/all",
             "GET /apply/stat/",
+            "GET /apply/audit-logs",
             "DELETE /apply/delete/",
             "GET /user/students",
             "POST /user/instructor",

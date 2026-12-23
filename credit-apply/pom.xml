@@ -37,6 +37,15 @@
             <groupId>com.alibaba</groupId>
             <artifactId>druid-spring-boot-3-starter</artifactId>
         </dependency>
+        <!-- Flyway：数据库版本化迁移（由本服务统一负责表结构变更） -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
         <!-- OpenFeign：调用 credit-user 内部接口 -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

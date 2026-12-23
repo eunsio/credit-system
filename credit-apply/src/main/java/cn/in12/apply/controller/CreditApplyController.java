@@ -3,9 +3,12 @@ package cn.in12.apply.controller;
 import cn.in12.apply.dto.AuditApplyRequest;
 import cn.in12.apply.dto.SubmitApplyRequest;
 import cn.in12.apply.entity.CreditApply;
+import cn.in12.apply.entity.AuditLog;
+import cn.in12.apply.service.AuditLogService;
 import cn.in12.apply.service.CreditApplyService;
 import cn.in12.common.Result;
 import cn.in12.common.context.LoginUser;
+import cn.in12.common.context.LoginUserHolder;
 import cn.in12.common.exception.BizException;
 import cn.in12.common.util.CreditRules;
 import cn.in12.common.web.AuthGuard;
@@ -19,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -41,6 +46,9 @@ public class CreditApplyController {
 
     @Autowired
     private CreditApplyService creditApplyService;
+
+    @Autowired
+    private AuditLogService auditLogService;
 
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
@@ -82,6 +90,10 @@ public class CreditApplyController {
         apply.setAuditTime(null);
 
         boolean success = creditApplyService.save(apply);
+        if (success) {
+            recordAudit(current, "APPLY_SUBMIT", apply.getId(),
+                    "提交申领: " + apply.getAwardTitle() + "，学分 " + score + "，学年 " + academicYear);
+        }
         return success ? Result.success("申领已提交，请等待审核") : Result.error("提交失败");
     }
 
@@ -179,6 +191,12 @@ public class CreditApplyController {
         apply.setAuditTime(LocalDateTime.now());
 
         boolean success = creditApplyService.updateById(apply);
+        if (success) {
+            recordAudit(admin, "APPLY_AUDIT", apply.getId(),
+                    (target == STATUS_APPROVED ? "批准申领" : "驳回申领")
+                            + ": " + apply.getAwardTitle()
+                            + (remark == null || remark.isBlank() ? "" : "，备注: " + remark));
+        }
         return success ? Result.success("审批完成") : Result.error("审批失败");
     }
 
@@ -214,6 +232,10 @@ public class CreditApplyController {
         cleanImages(apply.getImageUrl());
 
         boolean success = creditApplyService.removeById(id);
+        if (success) {
+            recordAudit(LoginUserHolder.get(), "APPLY_DELETE", id,
+                    "管理员删除申领记录: " + apply.getAwardTitle());
+        }
         return success ? Result.success("删除成功") : Result.error("删除失败");
     }
 
@@ -231,6 +253,8 @@ public class CreditApplyController {
 
         cleanImages(apply.getImageUrl());
         creditApplyService.removeById(id);
+        recordAudit(LoginUserHolder.get(), "APPLY_WITHDRAW", id,
+                "学生撤回申领: " + apply.getAwardTitle());
         return Result.success("撤回成功");
     }
 
@@ -258,6 +282,44 @@ public class CreditApplyController {
                 log.warn("清理证明图片失败: {}", filename, e);
             }
         }
+    }
+
+    /** 记录业务审计日志（失败不影响主流程）。 */
+    private void recordAudit(LoginUser actor, String action, Long targetId, String detail) {
+        if (auditLogService == null || actor == null) {
+            return;
+        }
+        AuditLog auditLog = new AuditLog();
+        auditLog.setActorId(actor.userId());
+        auditLog.setActorName(actor.username());
+        auditLog.setActorRole(actor.role());
+        auditLog.setAction(action);
+        auditLog.setTargetType("CREDIT_APPLY");
+        auditLog.setTargetId(targetId);
+        auditLog.setDetail(detail);
+        auditLog.setClientIp(resolveClientIp());
+        auditLogService.record(auditLog);
+    }
+
+    private String resolveClientIp() {
+        try {
+            var attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof ServletRequestAttributes servletAttrs) {
+                var request = servletAttrs.getRequest();
+                String forwarded = request.getHeader("X-Forwarded-For");
+                if (forwarded != null && !forwarded.isBlank()) {
+                    return forwarded.split(",")[0].trim();
+                }
+                String realIp = request.getHeader("X-Real-IP");
+                if (realIp != null && !realIp.isBlank()) {
+                    return realIp.trim();
+                }
+                return request.getRemoteAddr();
+            }
+        } catch (Exception ignored) {
+            // 非 Web 上下文（单元测试）忽略
+        }
+        return null;
     }
 
     /** 当前学年，如 2025-2026（9 月起算新学年）。 */

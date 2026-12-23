@@ -3,6 +3,8 @@ package cn.in12.apply.controller;
 import cn.in12.apply.dto.AuditApplyRequest;
 import cn.in12.apply.dto.SubmitApplyRequest;
 import cn.in12.apply.entity.CreditApply;
+import cn.in12.apply.entity.AuditLog;
+import cn.in12.apply.service.AuditLogService;
 import cn.in12.apply.service.CreditApplyService;
 import cn.in12.common.context.LoginUser;
 import cn.in12.common.context.LoginUserHolder;
@@ -31,6 +33,9 @@ class CreditApplyControllerTest {
 
     @Mock
     private CreditApplyService creditApplyService;
+
+    @Mock
+    private AuditLogService auditLogService;
 
     @InjectMocks
     private CreditApplyController controller;
@@ -144,6 +149,17 @@ class CreditApplyControllerTest {
         assertEquals(1L, updated.getAuditorId(), "审批人必须取自登录管理员");
         assertEquals(new BigDecimal("3.0"), updated.getCreditScore(), "批准时可核准分值");
         assertNotNull(updated.getAuditTime());
+
+        ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogService).record(logCaptor.capture());
+        AuditLog log = logCaptor.getValue();
+        assertEquals("APPLY_AUDIT", log.getAction());
+        assertEquals(1L, log.getActorId());
+        assertEquals("admin", log.getActorName());
+        assertEquals("ADMIN", log.getActorRole());
+        assertEquals(10L, log.getTargetId());
+        assertEquals("CREDIT_APPLY", log.getTargetType());
+        assertTrue(log.getDetail().contains("批准申领"));
     }
 
     @Test
