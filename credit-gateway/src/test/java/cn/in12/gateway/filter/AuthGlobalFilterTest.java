@@ -190,4 +190,21 @@ class AuthGlobalFilterTest {
         assertNull(run(MockServerHttpRequest.get("/v3/api-docs").build(), ref()));
         assertNull(run(MockServerHttpRequest.get("/credit-auth/v3/api-docs").build(), ref()));
     }
+
+    @Test
+    void 健康检查探针无需Token即可放行() {
+        AtomicReference<ServerWebExchange> ref = ref();
+        assertNull(run(MockServerHttpRequest.get("/actuator/health").build(), ref), "存活探针应放行");
+        assertNotNull(ref.get());
+        assertNull(run(MockServerHttpRequest.get("/actuator/health/liveness").build(), ref()));
+        assertNull(run(MockServerHttpRequest.get("/actuator/health/readiness").build(), ref()));
+    }
+
+    @Test
+    void 其他actuator端点仍需鉴权() {
+        AtomicReference<ServerWebExchange> ref = ref();
+        assertEquals(HttpStatus.UNAUTHORIZED, run(MockServerHttpRequest.get("/actuator").build(), ref));
+        assertEquals(HttpStatus.UNAUTHORIZED, run(MockServerHttpRequest.get("/actuator/metrics").build(), ref));
+        assertEquals(HttpStatus.UNAUTHORIZED, run(MockServerHttpRequest.get("/actuator/info").build(), ref));
+    }
 }

@@ -36,7 +36,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/webjars/**",
             "/v3/api-docs/**",
             "/*/v3/api-docs/**",
-            "/favicon.ico"
+            "/favicon.ico",
+            // 健康检查探针：容器编排与负载均衡在未携带 Token 时探测（仅暴露 UP/DOWN，不泄露细节）
+            "/actuator/health",
+            "/actuator/health/**"
     );
 
     /**

@@ -49,12 +49,19 @@ services:
       NACOS_ADDR: nacos:8848
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-86400}
+      LOGIN_RATE_LIMIT_MAX_PER_MINUTE: ${LOGIN_RATE_LIMIT_MAX_PER_MINUTE:-20}
       FILE_UPLOAD_DIR: /data/uploads
     depends_on:
       mysql:
         condition: service_healthy
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-user:
     build:
@@ -72,6 +79,12 @@ services:
         condition: service_healthy
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9001/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-competition:
     build:
@@ -86,6 +99,12 @@ services:
         condition: service_healthy
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9002/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-apply:
     build:
@@ -102,6 +121,12 @@ services:
         condition: service_healthy
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9003/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-community:
     build:
@@ -116,6 +141,12 @@ services:
         condition: service_healthy
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9004/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-gateway:
     build:
@@ -132,6 +163,12 @@ services:
     depends_on:
       nacos:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   credit-web:
     build:
@@ -142,7 +179,7 @@ services:
       - "80:80"
     depends_on:
       credit-gateway:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   mysql-data:

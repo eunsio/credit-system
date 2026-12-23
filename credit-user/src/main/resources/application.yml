@@ -39,3 +39,22 @@ spring.servlet.multipart:
 
 file:
   upload-dir: ${FILE_UPLOAD_DIR:uploads}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: credit-user
+    version: 1.0.0
