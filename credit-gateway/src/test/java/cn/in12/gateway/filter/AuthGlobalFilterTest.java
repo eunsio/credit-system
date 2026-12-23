@@ -201,6 +201,17 @@ class AuthGlobalFilterTest {
     }
 
     @Test
+    void 内部接口禁止外部访问即使携带管理员Token() {
+        AtomicReference<ServerWebExchange> ref = ref();
+        String admin = token(1, "admin", "ADMIN");
+        HttpStatusCode status = run(MockServerHttpRequest.get("/user/internal/students")
+                .header("Authorization", "Bearer " + admin).build(), ref);
+        assertEquals(HttpStatus.FORBIDDEN, status, "内部接口不允许外部经网关访问");
+        assertNull(ref.get(), "内部接口不应进入后续链路");
+        assertEquals(HttpStatus.FORBIDDEN, run(MockServerHttpRequest.get("/auth/internal/anything").build(), ref));
+    }
+
+    @Test
     void 其他actuator端点仍需鉴权() {
         AtomicReference<ServerWebExchange> ref = ref();
         assertEquals(HttpStatus.UNAUTHORIZED, run(MockServerHttpRequest.get("/actuator").build(), ref));

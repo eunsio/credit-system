@@ -1,8 +1,7 @@
 package cn.in12.apply.mapper;
 
 import cn.in12.apply.vo.GradeStatItem;
-import cn.in12.apply.vo.StudentCreditItem;
-import cn.in12.apply.vo.TopStudentItem;
+import cn.in12.apply.vo.UserCreditAggregate;
 import cn.in12.apply.vo.YearItem;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -10,10 +9,15 @@ import org.apache.ibatis.annotations.Param;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * 统计查询：仅访问 credit-apply 自己的表（sys_credit_apply），
+ * 用户维度信息统一通过 {@code UserInternalClient} 向 credit-user 获取，避免跨库 JOIN。
+ */
 @Mapper
 public interface StatMapper {
 
-    Long countStudents();
+    /** 出现过申领记录的学生人数（用户服务不可用时的降级口径）。 */
+    Long countDistinctApplicants();
 
     Long countAppliesByStatus(Integer status);
 
@@ -22,13 +26,11 @@ public interface StatMapper {
 
     List<YearItem> yearStats();
 
-    List<TopStudentItem> topStudents();
-
     List<GradeStatItem> gradeStats();
 
     /**
-     * 一次性返回全部学生在指定学年的已批准学分汇总（academicYear 为空表示全部学年），
-     * 避免前端按学生逐个请求造成的 N+1 查询。
+     * 按学生聚合已批准学分/获奖次数（academicYear 为空表示全部学年），
+     * 只查本服务数据表，不关联 sys_user。
      */
-    List<StudentCreditItem> studentCredits(@Param("academicYear") String academicYear);
+    List<UserCreditAggregate> creditByUser(@Param("academicYear") String academicYear);
 }

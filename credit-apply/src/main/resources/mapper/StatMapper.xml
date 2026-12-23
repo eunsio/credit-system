@@ -2,8 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.in12.apply.mapper.StatMapper">
 
-    <select id="countStudents" resultType="java.lang.Long">
-        SELECT COUNT(*) FROM sys_user WHERE role = 'STUDENT'
+    <!-- 以下查询均只访问本服务自己的 sys_credit_apply 表，用户信息通过 Feign 调 credit-user 获取 -->
+
+    <select id="countDistinctApplicants" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT user_id) FROM sys_credit_apply
     </select>
 
     <select id="countAppliesByStatus" resultType="java.lang.Long">
@@ -25,19 +27,6 @@
         ORDER BY academic_year DESC
     </select>
 
-    <select id="topStudents" resultType="cn.in12.apply.vo.TopStudentItem">
-        SELECT
-            a.user_id AS userId,
-            u.nickname AS nickname,
-            SUM(a.credit_score) AS totalCredits
-        FROM sys_credit_apply a
-        LEFT JOIN sys_user u ON a.user_id = u.id
-        WHERE a.status = 1
-        GROUP BY a.user_id, u.nickname
-        ORDER BY totalCredits DESC
-        LIMIT 10
-    </select>
-
     <select id="gradeStats" resultType="cn.in12.apply.vo.GradeStatItem">
         SELECT
             academic_year AS academicYear,
@@ -50,25 +39,17 @@
         ORDER BY academic_year DESC
     </select>
 
-    <select id="studentCredits" resultType="cn.in12.apply.vo.StudentCreditItem">
+    <select id="creditByUser" resultType="cn.in12.apply.vo.UserCreditAggregate">
         SELECT
-            u.id AS userId,
-            u.nickname AS nickname,
-            u.username AS username,
-            u.phone AS phone,
-            u.avatar AS avatar,
-            IFNULL(SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END), 0) AS awardCount,
-            IFNULL(SUM(CASE WHEN a.status = 1 THEN a.credit_score ELSE 0 END), 0) AS totalCredits
-        FROM sys_user u
-        LEFT JOIN sys_credit_apply a
-            ON a.user_id = u.id
-            AND a.status = 1
-            <if test="academicYear != null and academicYear != ''">
-                AND a.academic_year = #{academicYear}
-            </if>
-        WHERE u.role = 'STUDENT'
-        GROUP BY u.id, u.nickname, u.username, u.phone, u.avatar
-        ORDER BY totalCredits DESC, u.id ASC
+            user_id AS userId,
+            COUNT(*) AS awardCount,
+            IFNULL(SUM(credit_score), 0) AS totalCredits
+        FROM sys_credit_apply
+        WHERE status = 1
+        <if test="academicYear != null and academicYear != ''">
+            AND academic_year = #{academicYear}
+        </if>
+        GROUP BY user_id
     </select>
 
 </mapper>

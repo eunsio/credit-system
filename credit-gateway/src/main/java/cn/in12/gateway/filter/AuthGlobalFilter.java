@@ -67,6 +67,14 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "DELETE /competition/"
     );
 
+    /**
+     * 服务间内部接口：只能由微服务通过 Feign 直连调用，网关禁止外部访问。
+     */
+    private static final List<String> INTERNAL_PATHS = List.of(
+            "/user/internal/**",
+            "/auth/internal/**"
+    );
+
     private final JwtTokenProvider jwtTokenProvider;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
@@ -78,6 +86,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
         if (isExcluded(path) || isExcluded(method, path)) {
             return chain.filter(exchange);
+        }
+        if (isInternalPath(path)) {
+            return unauthorizedResponse(exchange, 403, "内部接口禁止外部访问");
         }
 
         String token = request.getHeaders().getFirst("Authorization");
@@ -117,6 +128,15 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     private boolean isExcluded(String path) {
         for (String pattern : EXCLUDE_PATHS) {
+            if (pathMatcher.match(pattern, path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isInternalPath(String path) {
+        for (String pattern : INTERNAL_PATHS) {
             if (pathMatcher.match(pattern, path)) {
                 return true;
             }

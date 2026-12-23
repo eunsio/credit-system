@@ -15,6 +15,9 @@ public class TopStudentItem {
     @Schema(description = "学生昵称")
     private String nickname;
 
+    @Schema(description = "学号/用户名")
+    private String username;
+
     @Schema(description = "累计已批准学分")
     private BigDecimal totalCredits;
 }
