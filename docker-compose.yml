@@ -33,6 +33,20 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: credit-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   credit-auth:
     build:
       context: .
@@ -113,7 +127,10 @@ services:
       args:
         MODULE: credit-apply
     container_name: credit-apply
-    environment: *svc-env
+    environment:
+      <<: *svc-env
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     volumes:
       - upload-data:/data/uploads
     depends_on:
@@ -121,6 +138,8 @@ services:
         condition: service_healthy
       nacos:
         condition: service_started
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:9003/actuator/health | grep -q UP"]
       interval: 10s
@@ -184,3 +203,4 @@ services:
 volumes:
   mysql-data:
   upload-data:
+  redis-data:

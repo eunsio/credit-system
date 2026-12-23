@@ -6,6 +6,7 @@ import cn.in12.apply.entity.CreditApply;
 import cn.in12.apply.entity.AuditLog;
 import cn.in12.apply.service.AuditLogService;
 import cn.in12.apply.service.CreditApplyService;
+import cn.in12.apply.service.StatCacheEvictor;
 import cn.in12.common.context.LoginUser;
 import cn.in12.common.context.LoginUserHolder;
 import cn.in12.common.exception.BizException;
@@ -36,6 +37,9 @@ class CreditApplyControllerTest {
 
     @Mock
     private AuditLogService auditLogService;
+
+    @Mock
+    private StatCacheEvictor statCacheEvictor;
 
     @InjectMocks
     private CreditApplyController controller;
@@ -88,6 +92,7 @@ class CreditApplyControllerTest {
 
         ArgumentCaptor<CreditApply> captor = ArgumentCaptor.forClass(CreditApply.class);
         verify(creditApplyService).save(captor.capture());
+        verify(statCacheEvictor).evictAll();
         CreditApply saved = captor.getValue();
         assertEquals(2L, saved.getUserId(), "用户ID必须取自登录态");
         assertEquals(0, saved.getStatus(), "初始状态必须为待审核");
@@ -144,6 +149,7 @@ class CreditApplyControllerTest {
 
         ArgumentCaptor<CreditApply> captor = ArgumentCaptor.forClass(CreditApply.class);
         verify(creditApplyService).updateById(captor.capture());
+        verify(statCacheEvictor).evictAll();
         CreditApply updated = captor.getValue();
         assertEquals(1, updated.getStatus());
         assertEquals(1L, updated.getAuditorId(), "审批人必须取自登录管理员");
@@ -258,6 +264,7 @@ class CreditApplyControllerTest {
         when(creditApplyService.getById(10L)).thenReturn(existing(10L, 2L, 0));
         controller.withdrawApply(10L);
         verify(creditApplyService).removeById(10L);
+        verify(statCacheEvictor).evictAll();
     }
 
     @Test

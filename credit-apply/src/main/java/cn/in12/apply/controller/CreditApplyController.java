@@ -6,6 +6,7 @@ import cn.in12.apply.entity.CreditApply;
 import cn.in12.apply.entity.AuditLog;
 import cn.in12.apply.service.AuditLogService;
 import cn.in12.apply.service.CreditApplyService;
+import cn.in12.apply.service.StatCacheEvictor;
 import cn.in12.common.Result;
 import cn.in12.common.context.LoginUser;
 import cn.in12.common.context.LoginUserHolder;
@@ -50,6 +51,9 @@ public class CreditApplyController {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired(required = false)
+    private StatCacheEvictor statCacheEvictor;
+
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
 
@@ -93,6 +97,7 @@ public class CreditApplyController {
         if (success) {
             recordAudit(current, "APPLY_SUBMIT", apply.getId(),
                     "提交申领: " + apply.getAwardTitle() + "，学分 " + score + "，学年 " + academicYear);
+            evictStatCache();
         }
         return success ? Result.success("申领已提交，请等待审核") : Result.error("提交失败");
     }
@@ -196,6 +201,7 @@ public class CreditApplyController {
                     (target == STATUS_APPROVED ? "批准申领" : "驳回申领")
                             + ": " + apply.getAwardTitle()
                             + (remark == null || remark.isBlank() ? "" : "，备注: " + remark));
+            evictStatCache();
         }
         return success ? Result.success("审批完成") : Result.error("审批失败");
     }
@@ -235,6 +241,7 @@ public class CreditApplyController {
         if (success) {
             recordAudit(LoginUserHolder.get(), "APPLY_DELETE", id,
                     "管理员删除申领记录: " + apply.getAwardTitle());
+            evictStatCache();
         }
         return success ? Result.success("删除成功") : Result.error("删除失败");
     }
@@ -255,6 +262,7 @@ public class CreditApplyController {
         creditApplyService.removeById(id);
         recordAudit(LoginUserHolder.get(), "APPLY_WITHDRAW", id,
                 "学生撤回申领: " + apply.getAwardTitle());
+        evictStatCache();
         return Result.success("撤回成功");
     }
 
@@ -282,6 +290,14 @@ public class CreditApplyController {
                 log.warn("清理证明图片失败: {}", filename, e);
             }
         }
+    }
+
+    /** 申领数据变更后清空统计缓存（失败不影响主流程）。 */
+    private void evictStatCache() {
+        if (statCacheEvictor == null) {
+            return;
+        }
+        statCacheEvictor.evictAll();
     }
 
     /** 记录业务审计日志（失败不影响主流程）。 */

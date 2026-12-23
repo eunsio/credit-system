@@ -16,6 +16,13 @@ spring:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         file-extension: yml
         group: DEFAULT_GROUP
+  # Redis 缓存：看板与学年汇总统计结果缓存（60 秒兜底 TTL，写操作主动失效）
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      timeout: ${REDIS_TIMEOUT:1000ms}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:credit_system}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
