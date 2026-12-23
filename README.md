@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/eunsio/credit-system/actions/workflows/ci.yml/badge.svg)](https://github.com/eunsio/credit-system/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.12-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -80,10 +80,11 @@
 
 | 层次 | 选型 |
 | --- | --- |
-| 后端框架 | Spring Boot 3.2.5、Spring Cloud 2023.0.1、Spring Cloud Alibaba 2023.0.1.0 |
-| 网关/注册 | Spring Cloud Gateway、Nacos Discovery/Config |
-| 持久层 | MyBatis-Plus 3.5.6（分页插件）、MySQL 8、Druid |
+| 后端框架 | Spring Boot 3.2.12、Spring Cloud 2023.0.6、Spring Cloud Alibaba 2023.0.1.3 |
+| 网关/注册 | Spring Cloud Gateway、Nacos Discovery/Config（配置中心） |
+| 持久层 | MyBatis-Plus 3.5.6（分页插件）、MySQL 8、Druid、Flyway 版本化迁移（`credit-apply` 执行） |
 | 认证鉴权 | JWT（jjwt 0.12.5）+ 网关 RBAC、BCrypt |
+| 缓存/观测 | Redis 7（Spring Cache + Lettuce）、Actuator + Micrometer Prometheus、traceId（MDC）+ JSON 日志 |
 | 接口文档 | Knife4j 4.5.0（OpenAPI 3，`/doc.html`） |
 | 前端 | Vue 3.5 + Vite 6 + Element Plus 2.8 + Pinia + Vue Router + ECharts 6 |
 | 构建/部署 | Maven 3.9 多模块、Docker / docker-compose、Nginx |
@@ -156,6 +157,10 @@ java -jar credit-community/target/credit-community-1.0.0.jar
 ```
 
 > 更稳妥的顺序：先启动 Nacos → auth/user/competition/apply/community → gateway。
+>
+> 可选项（配置中心 / 统计缓存）：
+> - **Nacos 配置中心**：执行 `sh deploy/nacos/publish-config.sh`（或按 `deploy/nacos/README.md` 在控制台手工发布）后，各服务启动时会从 Nacos 拉取 `credit-xxx.yml`；未发布时自动回退本地 `application.yml`（`optional:` 导入）。网关限流阈值修改发布后无需重启即可生效。Windows 下启动参数需带 `-Dfile.encoding=UTF-8`，否则含中文的 YAML 会解析失败。
+> - **Redis 统计缓存**：`credit-apply` 需要本地 Redis（默认 `localhost:6379`，可用 `REDIS_HOST`/`REDIS_PORT` 覆盖）；Redis 未启动或故障时统计接口自动降级直查数据库，不影响使用。
 
 ### 4. 启动前端
 
@@ -203,6 +208,9 @@ docker compose up -d --build
 | `MYBATIS_LOG_IMPL` | `NoLoggingImpl` | SQL 日志实现（调试可换 `StdOutImpl`） |
 | `LOGIN_RATE_LIMIT_MAX_PER_MINUTE` | `20` | 网关登录接口单 IP 每分钟最大请求数（0 或关闭开关可禁用） |
 | `LOGIN_RATE_LIMIT_ENABLED` | `true` | 是否启用网关登录限流 |
+| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | `credit-apply` 统计缓存 Redis（不可用时自动降级直查数据库） |
+| `REDIS_TIMEOUT` | `1000ms` | Redis 命令超时（缓存降级等待上限） |
+| `FLYWAY_ENABLED` | `true` | 是否在 `credit-apply` 启动时执行 Flyway 迁移 |
 | `VITE_API_BASE` | `/api` | 前端构建时接口前缀（同源 `/api` 由 Vite 代理 / Nginx 反代到网关） |
 
 ---
@@ -228,13 +236,18 @@ docker compose up -d --build
 | DELETE | `/apply/withdraw/{id}` | 本人/ADMIN | 撤回待审核记录 |
 | POST | `/user/upload` | 已登录 | 上传证明图片（类型 + 魔数校验） |
 | PUT | `/user/password` | 已登录 | 修改本人密码（需原密码） |
+| GET | `/apply/audit-logs` | ADMIN | 分页查询业务审计日志（可按 `action` 过滤） |
+| GET | `/user/internal/students` | 服务间 | 学生简要信息（仅内部直连，网关禁止外部访问） |
 
 ### 健康检查
 
 6 个后端服务均接入 Spring Boot Actuator，仅暴露 `health` / `info`（`show-details: never`）：
 
 - 存活/就绪探针：`GET /actuator/health`、`/actuator/health/liveness`、`/actuator/health/readiness`（网关白名单放行，无需 Token）
-- 网关其他 `/actuator/**` 端点仍需鉴权；`docker-compose.yml` 中每个 Java 服务均基于 `/actuator/health` 配置 healthcheck，`credit-web` 等待网关健康后启动。
+- 网关其他 `/actuator/**` 端点由 `ActuatorGuardWebFilter` 兜底：`/actuator/prometheus` 仅 ADMIN 可访问（匿名 401、非管理员 403），健康探针仍匿名放行；`docker-compose.yml` 中每个 Java 服务均基于 `/actuator/health` 配置 healthcheck，`credit-web` 等待网关健康后启动。
+- **Prometheus 指标**：各服务暴露 `GET /actuator/prometheus`（Micrometer，带 `application` 标签），网关入口需 ADMIN Token 访问。
+- **链路追踪**：入口生成/沿用 `X-Trace-Id` 并响应回写，网关 → Feign 下游透传，各服务日志带 `[traceId]`；`docker` profile 下输出 JSON 日志到 `logs/{服务}.json.log`（含 `traceId` 字段）。
+- **审计日志**：提交/审批/删除/撤回申领写入 `sys_audit_log`（操作人、角色、动作、目标、IP、时间），写入失败不影响主业务。
 
 完整列表见 `@Operation` 注解与 Knife4j 页面。
 
@@ -272,6 +285,7 @@ credit-system/
 ├── .env.example                # 环境变量样例
 ├── deploy/
 │   ├── nginx/nginx.conf        # 前端静态托管 + /api 反代
+│   ├── nacos/                  # Nacos 配置中心示例配置与发布脚本（README + 6 个 yml）
 │   ├── sql/init.sql            # 数据库初始化脚本
 │   └── demo-uploads/           # 演示证明图片（占位 PNG，init.sql 引用）
 ├── docs/screenshots/           # README 截图（PNG）
@@ -290,7 +304,7 @@ credit-system/
 ## 测试与质量
 
 ```bash
-mvn -B clean verify                        # 后端编译 + 单元测试 + JaCoCo 覆盖率门槛（共 137 个用例）
+mvn -B clean verify                        # 后端编译 + 单元测试 + JaCoCo 覆盖率门槛（共 175 个用例）
 cd credit-web
 npm run lint                               # ESLint 9 flat config + eslint-plugin-vue
 npm run test                               # Vitest 单元测试（jsdom，69 个用例）
@@ -302,15 +316,15 @@ npm run build                              # 前端生产构建
 
 | 模块 | 用例数 | 覆盖内容 |
 | --- | --- | --- |
-| credit-common | 23 | JWT 签发校验、学分规则、图片魔数、AuthGuard、全局异常处理 |
-| credit-gateway | 21 | 网关鉴权/RBAC/白名单、登录限流（按 IP 计数、窗口过期） |
+| credit-common | 27 | JWT 签发校验、学分规则、图片魔数、AuthGuard、全局异常处理、traceId 过滤器 |
+| credit-gateway | 32 | 网关鉴权/RBAC/白名单、登录限流、traceId 透传、Actuator 端点防护、Nacos 配置接入 |
 | credit-auth | 9 | 登录、失败限流、禁用拦截、`/auth/me` |
-| credit-user | 25 | 资料/密码、指导教师管理、文件上传与路径穿越防护 |
+| credit-user | 27 | 资料/密码、指导教师管理、文件上传与路径穿越防护、学生简要信息 |
 | credit-competition | 10 | 比赛 CRUD 权限与时间区间校验 |
-| credit-apply | 35 | 申领提交、审批状态机、越权、统计服务、图片清理 |
+| credit-apply | 56 | 申领提交、审批状态机、越权、统计服务（跨服务聚合/降级）、审计日志、缓存命中与失效、图片清理 |
 | credit-community | 14 | 发帖/公告权限、作者与管理员删除/编辑权限、回复规则 |
 
-JaCoCo 覆盖率门槛（`mvn verify` 强制执行）：统计口径为 Controller/Service 业务类（排除 entity/dto/vo/config/mapper 及内部类），各模块 **行 ≥ 60%、分支 ≥ 50%**，报告输出到 `credit-*/target/site/jacoco/index.html`。实际基线：行 64.8%~94.9%、分支 52.2%~83.3%（common 行 64.8%、gateway 94.9%、auth 89.8%、user 75.9%、competition 81.2%、apply 94.8%、community 77.3%）。
+JaCoCo 覆盖率门槛（`mvn verify` 强制执行）：统计口径为 Controller/Service 业务类（排除 entity/dto/vo/config/mapper 及内部类），各模块 **行 ≥ 60%、分支 ≥ 50%**，报告输出到 `credit-*/target/site/jacoco/index.html`。实际基线：行 63.5%~94.0%、分支 52.0%~82.1%（common 行 63.5%、gateway 93.3%、auth 89.8%、user 77.4%、competition 81.2%、apply 94.0%、community 77.3%）。
 
 CI（GitHub Actions）在每次 push / PR 时执行：
 

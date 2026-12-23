@@ -17,10 +17,17 @@
 
 ### Added
 
+- **跨服务聚合改造**：`credit-apply` 统计不再跨库 `LEFT JOIN sys_user`，改为通过 OpenFeign 调用 `credit-user` 内部接口 `GET /user/internal/students`（返回学生简要信息，不含密码）在应用层聚合；用户服务不可用时降级为仅按申领表口径统计。网关拦截 `/user/internal/**`、`/auth/internal/**`，禁止外部访问（含管理员 Token）。
+- **数据库治理**：`credit-apply` 接入 Flyway 9.22.3（`V1__baseline_schema.sql` 幂等建表 + `V2__audit_log.sql` 审计表），启用 `baseline-on-migrate` 兼容存量库；新增 `sys_audit_log` 表与 `AuditLogService`，提交/审批/删除/撤回申领自动写审计日志，新增管理员查询接口 `GET /apply/audit-logs`。
+- **可观测性**：网关与各服务统一透传 `X-Trace-Id`（入口生成或沿用，响应回写，Feign 下游透传，日志 MDC 输出）；`credit-common` 内置 `logback-spring.xml`（文本/JSON 双格式，`docker` profile 输出 JSON 文件 `logs/{服务}.json.log`）；各服务引入 `micrometer-registry-prometheus`，暴露 `GET /actuator/prometheus` 并带 `application` 标签；网关新增 `ActuatorGuardWebFilter` 保护自身监控端点（仅 ADMIN，健康探针放行）。
+- **配置中心**：5 个业务服务引入 `spring-cloud-starter-alibaba-nacos-config`，声明 `spring.config.import: optional:nacos:<服务名>.yml?refresh=true`；网关 `LoginRateLimitFilter` 标注 `@RefreshScope`，限流阈值可在 Nacos 修改后热生效；`deploy/nacos/` 提供 6 个服务示例配置、`publish-config.sh` 一键发布脚本与使用说明。
+- **统计缓存**：`credit-apply` 仪表盘与学年汇总接入 Redis 缓存（Spring Cache + `RedisCacheManager`，TTL 60s，空学年归一为 `all` 键），提交/审批/删除/撤回后主动清空 `applyStats` 缓存；缓存读写异常时由 `CacheErrorHandler` 降级直查数据库。`docker-compose.yml` 增加 Redis 7 服务。
+- **版本升级**：Spring Boot 3.2.5 → 3.2.12、Spring Cloud 2023.0.1 → 2023.0.6、Spring Cloud Alibaba 2023.0.1.0 → 2023.0.1.3；全量构建、175 个单测、JaCoCo 门槛与本地冒烟均通过。
 - 可观测性与健康检查：6 个后端服务接入 `spring-boot-starter-actuator`，仅暴露 `health` / `info`（`show-details: never`）并开启 liveness / readiness 探针；网关白名单放行 `/actuator/health/**`，`credit-auth` 安全配置同步放行；`docker-compose.yml` 为全部 Java 服务增加基于 `/actuator/health` 的 healthcheck，`credit-web` 等待网关健康后启动。
 - 网关登录限流：新增 `LoginRateLimitFilter`（按 `X-Real-IP` → `X-Forwarded-For` → 对端地址识别客户端，固定 60s 窗口，默认 20 次/分钟），超限返回 429 并带 `Retry-After: 60`；可通过 `LOGIN_RATE_LIMIT_MAX_PER_MINUTE` / `LOGIN_RATE_LIMIT_ENABLED` 调整。
 - JaCoCo 覆盖率门槛：根 POM 配置 `jacoco-maven-plugin 0.8.12`，`mvn verify` 强制校验行覆盖 ≥ 60%、分支覆盖 ≥ 50%（统计口径排除 entity/dto/vo/config/mapper 及内部类）；CI 上传各模块覆盖率报告。
-- 后端单测补全（64 → 137 个用例）：新增 `UserControllerTest`（17）、`FileControllerTest`（8）、`CompetitionControllerTest`（10）、`CommunityControllerTest`（14）、`StatServiceImplTest`（4）、`CreditApplyQueryAndCleanTest`（11）、`LoginRateLimitFilterTest`（7）；网关鉴权测试补充健康探针白名单用例。
+- 后端单测补全（64 → 175 个用例）：新增 `UserControllerTest`（17）、`FileControllerTest`（8）、`CompetitionControllerTest`（10）、`CommunityControllerTest`（14）、`StatServiceImplTest`（4）、`CreditApplyQueryAndCleanTest`（11）、`LoginRateLimitFilterTest`（7）；网关鉴权测试补充健康探针白名单用例。
+- 新增测试：traceId 过滤器（common 4 例 / gateway 3 例）、Feign traceId 透传（apply 2 例）、网关 Actuator 端点防护（5 例）、Nacos 配置接入回归（2 例）、统计缓存失效器（3 例）与缓存行为集成测试（4 例）、审计日志服务/接口（6 例）、用户服务学生简要信息（2 例）。
 - 前端覆盖率门槛：Vitest 配置 `thresholds`（Statements/Lines ≥ 80%、Branches ≥ 75%、Functions ≥ 50%）；新增 `userApi.test.js`（9 个用例）补齐 `api/user.js` 参数约定测试，前端用例 57 → 69。
 - 前端接口前缀可配置：`request.js` 的 `baseURL` 改为 `import.meta.env.VITE_API_BASE || '/api'`，`.env.example` 增加 `VITE_API_BASE` 说明。
 - CI 新增 `Docker 镜像构建冒烟` job：构建 `credit-gateway` 后端镜像与 `credit-web` 前端镜像（不推送，启用 GHA 缓存）；前端 job 改跑 `npm run test:coverage`；新增并发分组自动取消过期运行。
@@ -51,6 +58,8 @@
 
 ### Changed
 
+- `Dockerfile` 的 `JAVA_OPTS` 显式加入 `-Dfile.encoding=UTF-8`，避免 Nacos 配置含中文时在非 UTF-8 默认编码环境解析失败。
+- `docker-compose.yml` 新增 `redis` 服务并让 `credit-apply` 依赖其健康检查。
 - 全部 `application.yml` 改为环境变量占位符（12-Factor），数据库、Nacos、JWT、CORS、上传目录均可外部注入。
 - 网关 CORS 由通配来源改为 `allowedOriginPatterns` 显式白名单。
 - 各服务补齐 `spring-boot-maven-plugin`，产物为可直接 `java -jar` 的可执行 jar。
