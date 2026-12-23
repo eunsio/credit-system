@@ -17,6 +17,9 @@
 
 ### Added
 
+- 认证服务新增 `GET /auth/me`，以数据库为准返回当前登录用户并校验禁用状态；前端路由守卫改为异步向服务端确认角色后再放行受限页面，篡改 `localStorage.userInfo` 无法越权进入管理页面。
+- 演示数据证明图片：新增 `deploy/demo-uploads/` 40 张占位 PNG（按奖项名称生成），`init.sql` 中的外链全部改为 `/uploads/*.png`；`docker-compose` 下 `credit-user` 启动时自动补齐到共享上传卷。
+- `credit-auth` 新增 `AuthServiceTest`（9 个用例）：登录成功/失败/禁用/锁定、`/auth/me` 脱敏与异常分支。
 - `credit-common` 自动配置：JWT、MyBatis-Plus 分页插件（`PaginationInnerInterceptor`）、Web MVC 拦截器与全局异常处理器，通过 `AutoConfiguration.imports` 注册。
 - 学分规则 `CreditRules`：0.5 步长、0 < 分值 ≤ 10，服务端校验并可给出建议分值。
 - 申领审批状态机：`待审核→批准/驳回`、`已驳回→批准（复核）`，其余迁移拒绝；审批人取自登录态。
@@ -48,6 +51,7 @@
 
 ### Removed
 
+- 仓库中的 `credit-defense/` 演示演练 HTML 资源（含第三方打包的 ECharts / highlight.js 副本，避免许可与仓库体积问题）。
 - 硬编码 JWT 密钥的 `JwtUtils`。
 - 认证服务的 GET `/auth/login` 调试接口。
 - Security 页面的模拟验证码发送逻辑（短信服务尚未接入，改为仅保存手机号）。

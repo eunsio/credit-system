@@ -121,6 +121,12 @@ mysql -uroot -p < deploy/sql/init.sql
 ```
 
 > 脚本会创建 `credit_system` 库、6 张表并写入演示数据；所有演示账号的密码均为 `123456`，数据库中存放的是 **BCrypt 哈希**（`$2a$...`），不是明文。
+>
+> 演示申领记录的证明图片地址为 `/uploads/*.png`（`deploy/demo-uploads/` 内的占位图）。本地首次启动前执行一次：
+> ```bash
+> mkdir -p uploads && cp -n deploy/demo-uploads/*.png uploads/
+> ```
+> 使用 `docker compose` 时无需手动处理，`credit-user` 容器启动会自动补齐到共享上传卷。
 
 ### 2. 配置环境变量
 
@@ -210,6 +216,7 @@ docker compose up -d --build
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
 | POST | `/auth/login` | 公开 | 登录换取 JWT |
+| GET | `/auth/me` | 已登录 | 获取当前登录用户（服务端角色，供路由守卫校验） |
 | POST | `/apply/submit` | STUDENT | 提交申领（服务器校验分值、状态强制待审核） |
 | PUT | `/apply/audit` | ADMIN | 审批（批准/驳回，状态机约束） |
 | GET | `/apply/all` | ADMIN | 分页查询全部申领（可按 status 过滤） |
@@ -255,7 +262,8 @@ credit-system/
 ├── .env.example                # 环境变量样例
 ├── deploy/
 │   ├── nginx/nginx.conf        # 前端静态托管 + /api 反代
-│   └── sql/init.sql            # 数据库初始化脚本
+│   ├── sql/init.sql            # 数据库初始化脚本
+│   └── demo-uploads/           # 演示证明图片（占位 PNG，init.sql 引用）
 ├── docs/screenshots/           # README 截图（PNG）
 ├── credit-common/              # 共享库（JWT、上下文、异常、分页、校验）
 ├── credit-gateway/             # 网关：鉴权、RBAC、路由、CORS
@@ -272,10 +280,10 @@ credit-system/
 ## 测试与质量
 
 ```bash
-mvn -B clean verify                        # 后端编译 + 单元测试（common 23 / gateway 12 / apply 20）
+mvn -B clean verify                        # 后端编译 + 单元测试（common 23 / gateway 12 / apply 20 / auth 9）
 cd credit-web
 npm run lint                               # ESLint 9 flat config + eslint-plugin-vue
-npm run test                               # Vitest 单元测试（jsdom，52 个用例）
+npm run test                               # Vitest 单元测试（jsdom，57 个用例）
 npm run test:coverage                      # 覆盖率报告（coverage/index.html）
 npm run build                              # 前端生产构建
 ```
@@ -287,6 +295,7 @@ CI（GitHub Actions）在每次 push / PR 时执行上述步骤，见 `.github/w
 - JWT 密钥外置、启动校验长度；Token 带 `jti`/`iss`/`aud`。
 - 网关覆盖式写入 `X-User-Id`/`X-Username`/`X-Role`，客户端伪造身份头无效。
 - 管理端接口双重校验：网关 RBAC + 业务服务 `AuthGuard`。
+- 路由守卫向服务端 `/auth/me` 确认角色后再放行受限页面，篡改本地 `localStorage` 无效。
 - 密码全链路 BCrypt；登录失败 5 次锁定 5 分钟。
 - 图片上传白名单扩展名 + 文件头魔数校验，禁止路径穿越。
 - 统一异常处理，不向前端泄露堆栈与内部信息。

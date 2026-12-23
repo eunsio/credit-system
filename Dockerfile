@@ -23,4 +23,5 @@ ENV TZ=Asia/Shanghai \
 WORKDIR /app
 COPY --from=build /workspace/${MODULE}/target/${MODULE}-*.jar /app/app.jar
 EXPOSE 8080 9000 9001 9002 9003 9004
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+# 若挂载了演示证明图片（/demo-uploads），首次启动时补齐到上传目录（不覆盖已上传文件）
+ENTRYPOINT ["sh", "-c", "if [ -d /demo-uploads ] && [ -d /data/uploads ]; then cp -n /demo-uploads/* /data/uploads/ 2>/dev/null || true; fi; exec java $JAVA_OPTS -jar /app/app.jar"]
