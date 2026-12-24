@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+<!-- 下一版本的变更记录在此 -->
+
+## [1.1.0] - 2026-12-24
+
 ### Security
 
 - JWT 密钥从代码中移除，改为 `security.jwt.secret` 环境变量注入；启动时校验长度（≥ 32 字节），补齐 `jti` / `iss` / `aud` 声明。
@@ -42,6 +46,7 @@
 - 部署与运维：`Dockerfile`、`Dockerfile.web`、`docker-compose.yml`、`deploy/nginx/nginx.conf`、`.env.example`。
 - 仓库治理：`README.md`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`LICENSE`（MIT）、CI 工作流、Dependabot。
 - 前端工程化：ESLint 9 flat config + `eslint-plugin-vue`（`npm run lint`）；Vitest + jsdom + `@vue/test-utils` 单元测试（`npm run test` / `test:coverage`），52 个用例覆盖请求拦截器、用户 Store、apply API 参数约定、安全中心、路由守卫，以及 `ApplyManage`（服务端分页/审批状态机/驳回必填/复核通过）与 `CompetitionList`（状态标签/筛选/新增编辑删除）两个核心页面。
+- 仓库收尾：删除误提交的 0 字节文件 `credit-app-tmp`；README 徽章与 Issue 模板中的旧组织链接统一为 `in12s/credit-system`；新增 `.gitattributes` 固定行尾（`*.sh` 强制 LF、图片/归档为二进制）；`deploy/nacos/publish-config.sh` 补充可执行位；`SECURITY.md` 的「已知待加强项」按第三部分现状更新，`CONTRIBUTING.md` 的开发环境与提交前检查对齐当前工具链（Node 22、Redis、lint/test:coverage）。
 
 ### Fixed
 
@@ -76,3 +81,7 @@
 ## [1.0.0]
 
 - 课程设计初版：Spring Cloud 微服务 + Vue 3 前端，实现学分申领、审批、统计、比赛信息与技术社区功能。
+
+[Unreleased]: https://github.com/in12s/credit-system/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/in12s/credit-system/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/in12s/credit-system/releases/tag/v1.0.0
