@@ -2,7 +2,7 @@
 
 基于 **Spring Cloud 微服务架构** 的高校创新学分申领与审核平台：学生在线申报竞赛/项目成果，管理员审批并统计，同时提供比赛信息发布与技术求助社区。
 
-[![CI](https://github.com/eunsio/credit-system/actions/workflows/ci.yml/badge.svg)](https://github.com/eunsio/credit-system/actions/workflows/ci.yml)
+[![CI](https://github.com/in12s/credit-system/actions/workflows/ci.yml/badge.svg)](https://github.com/in12s/credit-system/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.12-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)

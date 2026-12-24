@@ -10,7 +10,7 @@
 
 请**不要**通过公开 Issue 报告安全问题。请任选其一：
 
-1. 在 GitHub 仓库页面使用 **Security → Report a vulnerability**（Private vulnerability reporting）；
+1. 在 GitHub 仓库页面使用 **Security → Report a vulnerability**（Private vulnerability reporting，直达链接：<https://github.com/in12s/credit-system/security/advisories/new>）；
 2. 通过仓库所属项目维护者公开的联系方式反馈（见 README 中的项目信息）。
 
 报告时请尽量包含：
@@ -42,6 +42,8 @@
 
 ## 已知待加强项（非漏洞，属演进方向）
 
-- 登录失败限流当前基于单机内存计数，多实例部署需迁移到 Redis；
+- 网关登录限流与登录失败计数当前基于单机内存，多实例部署需迁移到 Redis；
 - 短信验证码服务尚未接入，手机号绑定仅保存号码；
-- 尚未接入统一审计日志与链路追踪。
+- 审计日志仅覆盖申领关键动作（提交 / 审批 / 删除 / 撤回，见 `sys_audit_log`），尚未覆盖登录等全量操作，且暂无归档与保留策略；
+- 链路追踪目前为轻量 traceId（MDC + `X-Trace-Id` 透传），尚未接入 OpenTelemetry / SkyWalking 等 APM；
+- Prometheus 指标仅暴露 `/actuator/prometheus`，仓库未内置抓取与告警配置（可在部署环境自行接入）。

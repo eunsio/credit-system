@@ -11,8 +11,9 @@
 ## 开发环境
 
 - JDK 17、Maven 3.9+
-- Node.js 20+、npm 10+
+- Node.js 22+、npm 10+（与 `credit-web/package.json` 的 `engines` 及 CI 保持一致）
 - MySQL 8.0+、Nacos 2.x
+- Redis 7（可选：`credit-apply` 统计缓存，未启动时自动降级直查数据库）
 
 ```bash
 # 数据库
@@ -62,7 +63,10 @@ docs(readme): 补充 docker compose 部署说明
 
 ```bash
 mvn -B clean verify
-cd credit-web && npm run build
+cd credit-web
+npm run lint
+npm run test:coverage
+npm run build
 ```
 
 PR 需通过 CI（见 `.github/workflows/ci.yml`），且不引入新的编译告警与越权风险。
