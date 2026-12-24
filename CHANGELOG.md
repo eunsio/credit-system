@@ -6,13 +6,13 @@
 
 ### Changed
 
-- README 系统架构图改用 Mermaid `flowchart` 渲染（GitHub 原生支持），补充 OpenFeign 聚合、Redis 缓存降级、Nacos 配置中心与可观测性说明，替代原先在等宽字体下易错位的 ASCII 图。
 - CI 增加 `tags: ['v*']` 触发：推送版本标签时同样执行后端测试、前端构建与镜像冒烟；main 分支保护新增 `Docker 镜像构建冒烟` 为必需检查（与原两项共 3 项）。
 - 新增 `.dockerignore`，裁剪 `target/`、`node_modules/`、`logs/`、`uploads/`、`.git/` 等构建上下文。
 
 ### Removed
 
 - 移除 3 个没有任何 SQL 语句的空 Mapper XML（`CreditApplyMapper.xml`、`CommunityPostMapper.xml`、`UserMapper.xml`），对应接口均只继承 MyBatis-Plus `BaseMapper`，无需 XML 映射。
+- README 移除「系统架构」章节（架构图及其说明）；模块职责见「模块说明」表，技术选型见「技术栈」表。
 
 ## [1.1.0] - 2026-12-24
 
