@@ -47,32 +47,51 @@
 
 ## 系统架构
 
-```
-                       ┌──────────────────────────┐
-     浏览器  ──/api──►  │  credit-web (Vue 3 SPA)  │
-                       └────────────┬─────────────┘
-                                    │ HTTP
-                       ┌────────────▼─────────────┐
-                       │  credit-gateway  :8080   │  JWT 验签 / RBAC / 身份头注入 / CORS
-                       └───┬───────┬───────┬──────┘
-           ┌───────────────┘       │       └────────────────┐
-   ┌───────▼──────┐        ┌───────▼──────┐        ┌────────▼───────┐
-   │ credit-auth  │        │ credit-user  │        │ credit-apply   │
-   │  :9000 登录  │        │ :9001 用户/文件│       │ :9003 申领/统计│
-   └───────┬──────┘        └───────┬──────┘        └────────┬───────┘
-           │                       │                        │
-           │              ┌────────▼────────┐      ┌────────▼────────┐
-           │              │credit-competition│      │ credit-community│
-           │              │ :9002 比赛信息   │      │ :9004 社区      │
-           │              └────────┬────────┘      └────────┬────────┘
-           └───────────────────────┴──────────┬─────────────┘
-                                    ┌─────────▼─────────┐
-                                    │ MySQL 8  │  Nacos  │
-                                    └───────────────────┘
+```mermaid
+flowchart LR
+    WEB["浏览器<br/>credit-web · Vue 3 SPA"]
+
+    subgraph EDGE["入口层"]
+        GW["credit-gateway :8080<br/>JWT 验签 · RBAC · 身份头注入 · CORS · 登录限流"]
+    end
+
+    subgraph SVC["业务服务（Nacos 注册发现 + 配置中心）"]
+        AUTH["credit-auth :9000<br/>登录 / JWT 签发"]
+        USER["credit-user :9001<br/>用户 / 文件 / 内部学生接口"]
+        COMP["credit-competition :9002<br/>比赛信息"]
+        APPLY["credit-apply :9003<br/>申领 / 审批 / 统计 / 审计"]
+        COMM["credit-community :9004<br/>技术社区"]
+    end
+
+    MYSQL[("MySQL 8<br/>credit_system")]
+    REDIS[("Redis 7<br/>统计缓存（可降级）")]
+    NACOS["Nacos<br/>注册发现 + 配置中心"]
+
+    WEB -->|"HTTP /api"| GW
+    GW --> AUTH
+    GW --> USER
+    GW --> COMP
+    GW --> APPLY
+    GW --> COMM
+
+    APPLY -.->|"OpenFeign<br/>/user/internal/students"| USER
+
+    AUTH --> MYSQL
+    USER --> MYSQL
+    COMP --> MYSQL
+    APPLY --> MYSQL
+    COMM --> MYSQL
+    APPLY --> REDIS
+
+    GW -.-> NACOS
+    SVC -.->|"拉取配置 / 注册实例"| NACOS
 ```
 
-- `credit-common` 为共享库：JWT 签发/解析、登录上下文、统一返回体、全局异常、分页插件自动配置、学分规则、图片校验。
-- 各服务通过 Nacos 注册发现，网关以 `lb://service-name` 显式路由（`discovery.locator.enabled=false`，禁止按服务名自动暴露）。
+- `credit-common` 为共享库：JWT 签发/解析、登录上下文、统一返回体、全局异常、分页插件自动配置、学分规则、图片校验、traceId 过滤器与 Feign 透传。
+- 各服务通过 Nacos 注册发现与配置中心（`optional:nacos:<服务名>.yml?refresh=true`，未发布时回退本地默认值），网关以 `lb://service-name` 显式路由（`discovery.locator.enabled=false`，禁止按服务名自动暴露）。
+- `credit-apply` 只查询自身 `sys_credit_apply`，需要学生信息时通过 OpenFeign 调用 `credit-user` 内部接口聚合；用户服务不可用时自动降级为按申领表口径统计。
+- 统计结果缓存于 Redis（TTL 60s，提交/审批/撤回/删除后主动失效），Redis 故障时由 `CacheErrorHandler` 降级直查数据库，不阻断业务。
+- 可观测性：入口生成/沿用 `X-Trace-Id` 并经 MDC 写入各服务日志；各服务暴露 `/actuator/prometheus`（Micrometer），网关监控端点仅 ADMIN 可访问。
 
 ---
 
@@ -280,8 +299,10 @@ docker compose up -d --build
 ```
 credit-system/
 ├── pom.xml                     # 父 POM：版本管理、编译与 repackage 配置
-├── docker-compose.yml          # MySQL + Nacos + 6 服务 + 前端
+├── docker-compose.yml          # MySQL + Nacos + Redis + 6 服务 + 前端
 ├── Dockerfile / Dockerfile.web # 后端通用镜像 / 前端镜像
+├── .dockerignore               # 裁剪 Docker 构建上下文（target/node_modules/logs 等）
+├── .gitattributes              # 统一行尾（sh 强制 LF、图片按二进制）
 ├── .env.example                # 环境变量样例
 ├── deploy/
 │   ├── nginx/nginx.conf        # 前端静态托管 + /api 反代

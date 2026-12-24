@@ -1,0 +1,26 @@
+# 构建上下文裁剪：镜像内会重新编译/安装依赖，以下内容无需发送给 Docker daemon
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+
+# 各模块构建产物
+**/target/
+**/*.jar
+
+# 前端依赖与产物
+**/node_modules/
+credit-web/dist/
+credit-web/coverage/
+credit-web/.vite/
+
+# 运行期数据与日志
+logs/
+uploads/
+*.log
+.env
+.env.local
